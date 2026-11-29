@@ -11,6 +11,7 @@ import json
 import threading
 import tempfile
 import shutil
+import atexit
 from flask import Flask, render_template, request, jsonify, redirect, url_for, session
 import logging
 from io import StringIO
@@ -1375,41 +1376,30 @@ def api_run_demo():
 def api_scan_folders():
     """Scan selected folders for duplicate emails"""
     try:
-        folder_indices = request.json.get('folder_indices', [])
-        criteria = request.json.get('criteria', 'strict')
-        auto_clean = request.json.get('auto_clean', False)
-        
+        data = request.get_json(silent=True) or {}
+        folder_indices = data.get('folder_indices', [])
+        criteria = data.get('criteria', 'strict')
+        auto_clean = data.get('auto_clean', False)
+        client_type = data.get('client', 'all')
+
         if not folder_indices:
-            return jsonify({'success': False, 'error': 'No folders selected'})
-        
+            return jsonify({'success': False, 'message': 'No folders selected'})
+
+        if global_state['scanning']:
+            return jsonify({'success': False, 'message': 'A scan is already in progress'})
+
         # Get selected folders
-        global_state['selected_folders'] = [global_state['mail_folders'][i] for i in folder_indices]
-        
-        # Reset scan state
-        global_state['duplicate_groups'] = []
-        global_state['scanning'] = True
-        global_state['scan_progress'] = 0
-        global_state['scan_total'] = 0
-        
-        # Start scanning thread
-        scan_thread = threading.Thread(target=scan_folders_for_duplicates, args=(criteria,))
-        scan_thread.daemon = True
-        scan_thread.start()
-        
-        return jsonify({
-            'success': True,
-            'message': 'Started scanning folders'
-        })
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        })
+        try:
+            global_state['selected_folders'] = [global_state['mail_folders'][i] for i in folder_indices]
+        except (IndexError, TypeError):
+            return jsonify({'success': False, 'message': 'Invalid folder selection'})
 
         # Reset scan state
         global_state['duplicate_groups'] = []
         global_state['scanning'] = True
         global_state['scan_complete'] = False
+        global_state['scan_progress'] = 0
+        global_state['scan_total'] = 0
 
         # Start scanning thread
         def scan_folders_thread():
@@ -1431,7 +1421,6 @@ def api_scan_folders():
                 print(f"Found {groups_count} duplicate groups with {total_dupes} duplicate emails")
 
                 # Add scan to database history
-                client_type = request.json.get('client', 'all')
                 total_emails = sum(len(group['messages']) for group in global_state['duplicate_groups'])
                 folder_paths = ', '.join([f['display_name'] for f in global_state['selected_folders']])
 
@@ -1551,7 +1540,10 @@ def api_view_email(group_index, email_index):
         msg_info = group['messages'][email_index]
         message = msg_info.get('message')
         if not message:
-            return {"error": "Message content not available"}
+            return jsonify({
+                'success': False,
+                'message': 'Message content not available'
+            })
 
         return jsonify({
             'success': True,
@@ -1564,79 +1556,90 @@ def api_view_email(group_index, email_index):
             'message': f"Error viewing email: {str(e)}"
         })
 
+def start_cleaning_thread(group_indices):
+    """Start a background thread that cleans the given duplicate groups.
+
+    Args:
+        group_indices: Indices of the duplicate groups to clean.
+    """
+    global_state['cleaning'] = True
+
+    def clean_groups_thread():
+        try:
+            print(f"Cleaning {len(group_indices)} groups...")
+
+            deleted, errors = global_state['duplicate_finder'].delete_duplicates(
+                group_indices, selection_method='keep-first'
+            )
+
+            print(f"Deleted {deleted} duplicate emails")
+
+            if errors:
+                print("Some errors occurred during deletion:")
+                for error in errors[:5]:
+                    print(f"  - {error}")
+                if len(errors) > 5:
+                    print(f"  ... and {len(errors) - 5} more errors")
+
+            # Record cleaning operation in database
+            with app.app_context():
+                # Get the latest scan history record to associate with this cleaning operation
+                scan_history = get_scan_history(limit=1)
+                if scan_history:
+                    scan_id = scan_history[0].id
+                    add_clean_record(
+                        scan_id=scan_id,
+                        cleaned_count=deleted,
+                        error_count=len(errors),
+                        selection_method='keep-first'
+                    )
+
+            # Refresh duplicate groups
+            global_state['duplicate_groups'] = []
+            print("Rescanning folders after cleaning...")
+
+            for folder in global_state['selected_folders']:
+                groups = global_state['duplicate_finder'].scan_folder(folder, 'strict')
+
+                if groups:
+                    for group in groups:
+                        global_state['duplicate_groups'].append(group)
+
+            global_state['cleaning'] = False
+        except Exception as e:
+            logger.error(f"Error cleaning groups: {str(e)}")
+            print(f"Error cleaning groups: {str(e)}")
+            global_state['cleaning'] = False
+
+    global_state['clean_thread'] = threading.Thread(target=clean_groups_thread)
+    global_state['clean_thread'].daemon = True
+    global_state['clean_thread'].start()
+
+
 @app.route('/api/clean_groups', methods=['POST'])
 def api_clean_groups():
     """Clean duplicates from selected groups"""
-    try:
-        group_indices = request.json.get('group_indices', [])
+    data = request.get_json(silent=True) or {}
+    group_indices = data.get('group_indices', [])
 
-        if not group_indices:
-            return jsonify({
-                'success': False,
-                'message': 'No groups selected'
-            })
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)})
-
-    try:
-        # Start cleaning thread
-        global_state['cleaning'] = True
-
-        def clean_groups_thread():
-            try:
-                print(f"Cleaning {len(group_indices)} groups...")
-
-                deleted, errors = global_state['duplicate_finder'].delete_duplicates(
-                    group_indices, selection_method='keep-first'
-                )
-
-                print(f"Deleted {deleted} duplicate emails")
-
-                if errors:
-                    print("Some errors occurred during deletion:")
-                    for error in errors[:5]:
-                        print(f"  - {error}")
-                    if len(errors) > 5:
-                        print(f"  ... and {len(errors) - 5} more errors")
-
-                # Record cleaning operation in database
-                with app.app_context():
-                    # Get the latest scan history record to associate with this cleaning operation
-                    scan_history = get_scan_history(limit=1)
-                    if scan_history:
-                        scan_id = scan_history[0].id
-                        add_clean_record(
-                            scan_id=scan_id,
-                            cleaned_count=deleted,
-                            error_count=len(errors),
-                            selection_method='keep-first'
-                        )
-
-                # Refresh duplicate groups
-                global_state['duplicate_groups'] = []
-                print("Rescanning folders after cleaning...")
-
-                for folder in global_state['selected_folders']:
-                    groups = global_state['duplicate_finder'].scan_folder(folder, 'strict')
-
-                    if groups:
-                        for group in groups:
-                            global_state['duplicate_groups'].append(group)
-
-                global_state['cleaning'] = False
-            except Exception as e:
-                print(f"Error cleaning groups: {str(e)}")
-                global_state['cleaning'] = False
-
-        global_state['clean_thread'] = threading.Thread(target=clean_groups_thread)
-        global_state['clean_thread'].daemon = True
-        global_state['clean_thread'].start()
-
+    if not group_indices:
         return jsonify({
-            'success': True
+            'success': False,
+            'message': 'No groups selected'
         })
+
+    if global_state['cleaning']:
+        return jsonify({
+            'success': False,
+            'message': 'A cleaning operation is already in progress'
+        })
+
+    try:
+        start_cleaning_thread(group_indices)
+        return jsonify({'success': True})
     except Exception as e:
         logger.error(f"Error starting cleaning: {str(e)}")
+        global_state['cleaning'] = False
         return jsonify({
             'success': False,
             'message': f"Error starting cleaning: {str(e)}"
@@ -1651,11 +1654,19 @@ def api_clean_all_groups():
             'message': 'No duplicate groups to clean'
         })
 
+    if global_state['cleaning']:
+        return jsonify({
+            'success': False,
+            'message': 'A cleaning operation is already in progress'
+        })
+
     try:
         all_indices = list(range(len(global_state['duplicate_groups'])))
-        return api_clean_groups(json={'group_indices': all_indices})
+        start_cleaning_thread(all_indices)
+        return jsonify({'success': True})
     except Exception as e:
         logger.error(f"Error cleaning all groups: {str(e)}")
+        global_state['cleaning'] = False
         return jsonify({
             'success': False,
             'message': f"Error cleaning all groups: {str(e)}"
@@ -1753,9 +1764,9 @@ def api_save_settings():
 
     return redirect(url_for('settings', save_success=True))
 
-@app.teardown_appcontext
-def cleanup(exception=None):
-    """Clean up resources when shutting down"""
+@atexit.register
+def cleanup():
+    """Clean up resources when the application shuts down"""
     # Remove temp directory if in demo mode
     if global_state['temp_dir'] and os.path.exists(global_state['temp_dir']):
         try:

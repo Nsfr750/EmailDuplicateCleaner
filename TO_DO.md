@@ -7,19 +7,19 @@ Current version: **2.5.2** — the project follows [Semantic Versioning](https:/
 
 ### UX improvements
 
-- [ ] Refine error messages and user feedback in the GUI (`email_cleaner_gui.py`)
-- [ ] Refine error messages and user feedback in the Web UI (`email_cleaner_web.py`)
-- [ ] Improve help texts and translations (IT/EN) in `lang/translations.py`
+- [x] Refine error messages and user feedback in the GUI (`email_cleaner_gui.py`)
+- [x] Refine error messages and user feedback in the Web UI (`email_cleaner_web.py`)
+- [x] Improve help texts and translations (IT/EN) in `lang/en.json` and `lang/it.json`
 
 ### Build & packaging
 
-- [ ] Consolidate build scripts for GUI/CLI/Web (`setup/comp.py`, `setup/comp-CLI.py`, `setup/comp-web.py`)
-- [ ] Refine the NSIS installer (launcher for all modes where applicable)
+- [x] Consolidate build scripts for GUI/CLI/Web (`setup/build_common.py`, `setup/comp.py`, `setup/comp-GUI.py`, `setup/comp-CLI.py`, `setup/comp-web.py`)
+- [x] Refine the NSIS installer (launchers for all modes in `setup/big-installer.nsi`, fixes in `setup/installer.nsi`)
 
 ### Documentation
 
-- [ ] Add more practical examples to `Docs/USER_GUIDE.md`
-- [ ] Add more practical examples to `Docs/API_REFERENCE.md`
+- [x] Add more practical examples to `Docs/USER_GUIDE.md`
+- [x] Add more practical examples to `Docs/API_REFERENCE.md`
 
 ## 🎯 Medium term (2.6.x)
 

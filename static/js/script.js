@@ -27,6 +27,16 @@ document.addEventListener('DOMContentLoaded', function() {
     const consoleOutput = document.getElementById('console-output');
     const statusText = document.getElementById('status-text');
 
+    // Escape user/email content before inserting it into the DOM
+    function escapeHtml(text) {
+        if (text === null || text === undefined) {
+            return '';
+        }
+        const div = document.createElement('div');
+        div.textContent = String(text);
+        return div.innerHTML;
+    }
+
     // Bootstrap modals
     const customFolderModal = new bootstrap.Modal(document.getElementById('customFolderModal'));
     const confirmModal = new bootstrap.Modal(document.getElementById('confirmModal'));
@@ -265,17 +275,17 @@ document.addEventListener('DOMContentLoaded', function() {
                                             ${isOriginal ? '<br><small class="text-success">Original</small>' : ''}
                                         </div>
                                         <div class="flex-grow-1">
-                                            <div class="email-subject h6 mb-2">${email.subject}</div>
+                                            <div class="email-subject h6 mb-2">${escapeHtml(email.subject)}</div>
                                             <div class="d-flex justify-content-between align-items-center mb-2">
                                                 <div class="email-meta text-muted">
-                                                    <i class="fas fa-user me-1"></i> ${email.from}
+                                                    <i class="fas fa-user me-1"></i> ${escapeHtml(email.from)}
                                                 </div>
                                                 <div class="email-meta text-muted">
-                                                    <i class="fas fa-calendar me-1"></i> ${email.date}
+                                                    <i class="fas fa-calendar me-1"></i> ${escapeHtml(email.date)}
                                                 </div>
                                             </div>
                                             <div class="email-meta text-muted">
-                                                <i class="fas fa-folder me-1"></i> ${email.folder_path}
+                                                <i class="fas fa-folder me-1"></i> ${escapeHtml(email.folder_path)}
                                             </div>
                                         </div>
                                     </div>
@@ -332,7 +342,7 @@ document.addEventListener('DOMContentLoaded', function() {
         confirmAction.onclick = function() {
             confirmModal.hide();
 
-            fetch('/api/clean_all_groups')
+            fetch('/api/clean_all_groups', { method: 'POST' })
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
@@ -390,7 +400,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         <div class="form-check">
                             <input class="form-check-input folder-checkbox" type="checkbox" value="${index}" id="folder-${index}">
                             <label class="form-check-label" for="folder-${index}">
-                                ${folder.display_name}
+                                ${escapeHtml(folder.display_name)}
                             </label>
                         </div>
                     </div>

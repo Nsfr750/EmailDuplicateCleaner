@@ -14,7 +14,7 @@ Features:
 - Support for multiple languages through the language manager
 
 License: GPL v3.0 (see LICENSE)
-Copyright © 2024-2025 Nsfr750 - All rights reserved
+Copyright © 2024-2026 Nsfr750 - All rights reserved
 """
 
 import sys
@@ -49,6 +49,120 @@ if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
 from lang.lang_manager import get_string
+
+
+# Help content sections shared by the GUI help dialog and the web interface.
+# Each entry maps a section id to its title and markdown content.
+HELP_SECTIONS: Dict[str, Dict[str, str]] = {
+    'getting_started': {
+        'title': '🚀 Getting Started',
+        'content': """
+        # Getting Started with Email Duplicate Cleaner
+
+        Welcome to Email Duplicate Cleaner! This guide will help you get started with the application.
+
+        ## First Steps
+        1. **Choose a mode**: GUI, Web, or CLI
+        2. **Scan** for duplicate emails using your preferred criteria
+        3. **Review** the results and previews
+        4. **Remove** unwanted duplicates safely
+
+        ## Features
+        - Fast duplicate detection using advanced algorithms
+        - Multiple selection options for precise control
+        - Preview emails before deletion
+        - Customizable search criteria (strict, content, headers, subject-sender)
+        - Batch processing for large email collections
+
+        > **Note:** Always back up your emails before performing any cleanup operations.
+        """,
+    },
+    'faq': {
+        'title': '❓ FAQ',
+        'content': """
+        # Frequently Asked Questions
+
+        ## General
+
+        ### How do I import my emails?
+        You can import emails by going to `File > Import` and selecting your email file or connecting to your email account.
+
+        ### Is my data secure?
+        Yes, your data is processed locally and never sent to any external servers. We take your privacy seriously.
+
+        ## Troubleshooting
+
+        ### The application is running slowly
+        Try these optimizations:
+        - Reduce the number of emails you're scanning at once
+        - Adjust the search criteria to be more specific
+        - Close other memory-intensive applications
+        - Allocate more memory to the application in settings
+
+        ### I can't find my emails
+        Make sure you've:
+        1. Selected the correct file format
+        2. Checked that the file isn't corrupted
+        3. Verified file permissions
+        4. Confirmed the file contains valid email data
+
+        ## Performance Tips
+
+        - Use the preview feature before running full scans
+        - Schedule large operations during off-hours
+        - Regularly clean up temporary files
+        - Keep your application updated to the latest version
+        """,
+    },
+    'contact': {
+        'title': '📞 Contact & Support',
+        'content': """
+        # Contact & Support
+
+        If you need further assistance with Email Duplicate Cleaner, please use the channels below.
+
+        ## Email Support
+        [Support](mailto:info@tuxxle.org)
+
+        ## Documentation
+        Visit the project documentation and README on GitHub:
+        - [Project README](https://github.com/Nsfr750/EmailDuplicateCleaner#readme)
+        - [Docs folder](https://github.com/Nsfr750/EmailDuplicateCleaner/tree/master/docs)
+
+        ## Community & Issues
+        - [GitHub Issues](https://github.com/Nsfr750/EmailDuplicateCleaner/issues)
+        - [GitHub Sponsors](https://github.com/sponsors/Nsfr750)
+
+        ## Notes
+        - Please include details about your OS, Python version and application version (2.5.2) when reporting issues.
+        """,
+    },
+}
+
+
+def get_help_content() -> Dict[str, Dict[str, str]]:
+    """Return the help sections with their content rendered as HTML.
+
+    Used by the web interface to display help content; the GUI help
+    dialog renders the same markdown source itself.
+
+    Returns:
+        Dict mapping section ids to ``{'title': str, 'content': str}``
+        where ``content`` is HTML.
+    """
+    sections: Dict[str, Dict[str, str]] = {}
+    for section_id, section in HELP_SECTIONS.items():
+        content = section['content']
+        try:
+            html = markdown.markdown(
+                content,
+                extensions=['fenced_code', 'tables', 'nl2br', 'sane_lists'],
+            )
+        except Exception:
+            html = content.replace('\n', '<br>')
+        sections[section_id] = {'title': section['title'], 'content': html}
+    return sections
+
 
 class AnimatedButton(QPushButton):
     """
@@ -536,83 +650,9 @@ class HelpDialog(QDialog):
         self.tab_widget.setTabsClosable(False)
         self.tab_widget.setMovable(False)
         
-        # Add tabs with sample content
-        self._add_tab('getting_started', '🚀 Getting Started', """
-        # Getting Started with Email Duplicate Cleaner
-
-        Welcome to Email Duplicate Cleaner! This guide will help you get started with the application.
-
-        ## First Steps
-        1. **Choose a mode**: GUI, Web, or CLI
-        2. **Scan** for duplicate emails using your preferred criteria
-        3. **Review** the results and previews
-        4. **Remove** unwanted duplicates safely
-
-        ## Features
-        - Fast duplicate detection using advanced algorithms
-        - Multiple selection options for precise control
-        - Preview emails before deletion
-        - Customizable search criteria (strict, content, headers, subject-sender)
-        - Batch processing for large email collections
-
-        > **Note:** Always back up your emails before performing any cleanup operations.
-        """)
-        
-        self._add_tab('faq', '❓ FAQ', """
-        # Frequently Asked Questions
-        
-        ## General
-        
-        ### How do I import my emails?
-        You can import emails by going to `File > Import` and selecting your email file or connecting to your email account.
-        
-        ### Is my data secure?
-        Yes, your data is processed locally and never sent to any external servers. We take your privacy seriously.
-        
-        ## Troubleshooting
-        
-        ### The application is running slowly
-        Try these optimizations:
-        - Reduce the number of emails you're scanning at once
-        - Adjust the search criteria to be more specific
-        - Close other memory-intensive applications
-        - Allocate more memory to the application in settings
-        
-        ### I can't find my emails
-        Make sure you've:
-        1. Selected the correct file format
-        2. Checked that the file isn't corrupted
-        3. Verified file permissions
-        4. Confirmed the file contains valid email data
-        
-        ## Performance Tips
-        
-        - Use the preview feature before running full scans
-        - Schedule large operations during off-hours
-        - Regularly clean up temporary files
-        - Keep your application updated to the latest version
-        """)
-        
-        self._add_tab('contact', '📞 Contact & Support', """
-        # Contact & Support
-
-        If you need further assistance with Email Duplicate Cleaner, please use the channels below.
-
-        ## Email Support
-        [Support](mailto:info@tuxxle.org)
-
-        ## Documentation
-        Visit the project documentation and README on GitHub:
-        - [Project README](https://github.com/Nsfr750/EmailDuplicateCleaner#readme)
-        - [Docs folder](https://github.com/Nsfr750/EmailDuplicateCleaner/tree/master/docs)
-
-        ## Community & Issues
-        - [GitHub Issues](https://github.com/Nsfr750/EmailDuplicateCleaner/issues)
-        - [GitHub Sponsors](https://github.com/sponsors/Nsfr750)
-
-        ## Notes
-        - Please include details about your OS, Python version and application version (2.5.2) when reporting issues.
-        """)
+        # Add tabs with the shared help sections (same content used by the web UI)
+        for section_id, section in HELP_SECTIONS.items():
+            self._add_tab(section_id, section['title'], section['content'])
         
         # Add tab widget to layout
         container_layout.addWidget(header)

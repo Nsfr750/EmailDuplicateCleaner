@@ -231,7 +231,7 @@ class AboutDialog(QDialog):
         
         # Copyright and credits
         copyright_label = QLabel(
-            "© Copyright 2024-2025 Nsfr750 - All rights reserved"
+            "© Copyright 2024-2026 Nsfr750 - All rights reserved"
         )
         copyright_label.setAlignment(Qt.AlignCenter)
         copyright_label.setStyleSheet("""

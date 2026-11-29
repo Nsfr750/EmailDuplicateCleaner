@@ -64,9 +64,6 @@ setup_logging(logging.DEBUG)
 # Log application startup
 logger.info("Application starting...")
 logger.info(f"Python version: {sys.version}")
-
-logger.info("Application starting...")
-logger.info(f"Python version: {sys.version}")
 logger.info(f"Working directory: {os.getcwd()}")
 logger.info(f"Python path: {sys.path}")
 
@@ -103,7 +100,7 @@ class EmailCleanerGUI(QMainWindow):
     
     def init_ui(self):
         """Set up the user interface."""
-        self.setWindowTitle(f"Email Duplicate Cleaner {get_version_info()['full_version']}")
+        self.setWindowTitle(f"{tr('app_title')} {get_version_info()['full_version']}")
         self.setMinimumSize(1024, 768)
         
         # Set application icon if available
@@ -135,17 +132,17 @@ class EmailCleanerGUI(QMainWindow):
         # Email clients list
         self.client_combo = QComboBox()
         self.client_combo.currentIndexChanged.connect(self.on_client_changed)
-        email_client_label = QLabel()
-        email_client_label.setObjectName("emailClientLabel")
-        left_layout.addWidget(email_client_label)
+        self.email_client_label = QLabel(tr('scan_email_client_label'))
+        self.email_client_label.setObjectName("emailClientLabel")
+        left_layout.addWidget(self.email_client_label)
         left_layout.addWidget(self.client_combo)
         
         # Folders list
         self.folder_list = QListWidget()
         self.folder_list.itemClicked.connect(self.on_folder_selected)
-        folder_label = QLabel()
-        folder_label.setObjectName("folderLabel")
-        left_layout.addWidget(folder_label)
+        self.folder_label = QLabel(tr('folders.label'))
+        self.folder_label.setObjectName("folderLabel")
+        left_layout.addWidget(self.folder_label)
         left_layout.addWidget(self.folder_list, 1)
         
         # Add left panel to splitter
@@ -193,7 +190,7 @@ class EmailCleanerGUI(QMainWindow):
         # Status bar
         self.status_bar = QStatusBar()
         self.setStatusBar(self.status_bar)
-        self.status_bar.showMessage("Ready")
+        self.status_bar.showMessage(tr('status_ready'))
         
         # Progress bar
         self.progress_bar = QProgressBar()
@@ -216,14 +213,14 @@ class EmailCleanerGUI(QMainWindow):
         """Handle open folder action."""
         folder = QFileDialog.getExistingDirectory(
             self,
-            "Select Folder",
+            tr('dialog_select_folder'),
             "",
             QFileDialog.ShowDirsOnly | QFileDialog.DontResolveSymlinks
         )
         
         if folder:
             self.current_folder = folder
-            self.status_bar.showMessage(f"Selected folder: {folder}")
+            self.status_bar.showMessage(tr('status_folder_selected', folder=folder))
     
     def create_menu_bar(self):
         """Create the menu bar using the AppMenu class."""
@@ -262,7 +259,7 @@ class EmailCleanerGUI(QMainWindow):
             self.app_menu.open_log_viewer_triggered.connect(self.open_log_viewer)
             
         # Add check for updates action to the help menu
-        check_updates_action = QAction("Check for &Updates...", self)
+        check_updates_action = QAction(tr('menu_check_updates'), self)
         check_updates_action.triggered.connect(self.check_for_updates)
         self.app_menu.help_menu.addAction(check_updates_action)
     
@@ -272,13 +269,16 @@ class EmailCleanerGUI(QMainWindow):
         self.toolbar.setObjectName("mainToolbar")  # Set object name for state saving
         
         # Add actions
-        self.toolbar.addAction("Scan Folder").triggered.connect(self.on_scan_folder)
+        self.scan_action = self.toolbar.addAction(tr('actions.scan_folder'))
+        self.scan_action.triggered.connect(self.on_scan_folder)
         self.toolbar.addSeparator()
-        self.toolbar.addAction("Analyze").triggered.connect(self.on_analyze)
-        self.toolbar.addAction("Clean Up").triggered.connect(self.on_clean_up)
+        self.analyze_action = self.toolbar.addAction(tr('actions.analyze'))
+        self.analyze_action.triggered.connect(self.on_analyze)
+        self.clean_action = self.toolbar.addAction(tr('actions.clean_up'))
+        self.clean_action.triggered.connect(self.on_clean_up)
         
         # Add toolbar toggle action
-        self.toolbar_toggle = QAction("Show Toolbar", self)
+        self.toolbar_toggle = QAction(tr('toolbar_show'), self)
         self.toolbar_toggle.setCheckable(True)
         self.toolbar_toggle.setChecked(True)
         self.toolbar_toggle.triggered.connect(
@@ -449,16 +449,20 @@ class EmailCleanerGUI(QMainWindow):
     def on_folder_selected(self, item):
         """Handle folder selection."""
         self.current_folder = item.text()
-        self.status_bar.showMessage(f"Selected folder: {self.current_folder}")
+        self.status_bar.showMessage(tr('status_folder_selected', folder=self.current_folder))
     
     def on_scan_folder(self):
         """Handle scan folder action."""
         if not self.current_folder:
-            QMessageBox.warning(self, "No Folder Selected", "Please select a folder to scan.")
+            QMessageBox.warning(
+                self,
+                tr('dialog_warning_title'),
+                tr('msg_select_folder_scan')
+            )
             return
         
         # Show progress
-        self.status_bar.showMessage(f"Scanning folder: {self.current_folder}...")
+        self.status_bar.showMessage(tr('status_scanning_folder', folder=self.current_folder))
         self.progress_bar.setRange(0, 0)  # Indeterminate progress
         self.progress_bar.setVisible(True)
         
@@ -468,13 +472,13 @@ class EmailCleanerGUI(QMainWindow):
     def on_scan_complete(self):
         """Handle scan completion."""
         self.progress_bar.setVisible(False)
-        self.status_bar.showMessage("Scan complete")
+        self.status_bar.showMessage(tr('scan_status_complete'))
         
         # Show results
         QMessageBox.information(
             self,
-            "Scan Complete",
-            f"Found 5 duplicate email groups in {self.current_folder}."
+            tr('scan_status_complete'),
+            tr('msg_scan_complete', count=5, folder=self.current_folder)
         )
         
         # Update UI with results
@@ -512,11 +516,15 @@ class EmailCleanerGUI(QMainWindow):
     def on_analyze(self):
         """Handle analyze action."""
         if not self.current_folder:
-            QMessageBox.warning(self, "No Folder Selected", "Please select a folder to analyze.")
+            QMessageBox.warning(
+                self,
+                tr('dialog_warning_title'),
+                tr('msg_select_folder_analyze')
+            )
             return
         
         # Show progress
-        self.status_bar.showMessage(f"Analyzing folder: {self.current_folder}...")
+        self.status_bar.showMessage(tr('status_analyzing_folder', folder=self.current_folder))
         self.progress_bar.setRange(0, 0)  # Indeterminate progress
         self.progress_bar.setVisible(True)
         
@@ -526,7 +534,7 @@ class EmailCleanerGUI(QMainWindow):
     def on_analysis_complete(self):
         """Handle analysis completion."""
         self.progress_bar.setVisible(False)
-        self.status_bar.showMessage("Analysis complete")
+        self.status_bar.showMessage(tr('analysis_complete'))
         
         # Update analysis tab with results
         self.analysis_results.setPlainText(
@@ -553,25 +561,23 @@ class EmailCleanerGUI(QMainWindow):
         if self.duplicate_groups_list.count() == 0:
             QMessageBox.information(
                 self,
-                "No Duplicates Found",
-                "No duplicate emails were found to clean up."
+                tr('dialog_info_title'),
+                tr('status_no_duplicates_found')
             )
             return
         
         # Show confirmation dialog
         reply = QMessageBox.question(
             self,
-            "Confirm Clean Up",
-            "This will remove all duplicate emails, keeping only the first occurrence "
-            "of each. This action cannot be undone.\n\n"
-            "Are you sure you want to continue?",
+            tr('confirm_cleanup_title'),
+            tr('confirm_cleanup_message'),
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.No
         )
         
         if reply == QMessageBox.Yes:
             # Show progress
-            self.status_bar.showMessage("Cleaning up duplicates...")
+            self.status_bar.showMessage(tr('status_cleaning'))
             self.progress_bar.setRange(0, 0)  # Indeterminate progress
             self.progress_bar.setVisible(True)
             
@@ -581,13 +587,13 @@ class EmailCleanerGUI(QMainWindow):
     def on_cleanup_complete(self):
         """Handle cleanup completion."""
         self.progress_bar.setVisible(False)
-        self.status_bar.showMessage("Cleanup complete")
+        self.status_bar.showMessage(tr('status_complete'))
         
         # Show results
         QMessageBox.information(
             self,
-            "Cleanup Complete",
-            "Successfully removed 12 duplicate emails, freeing up 5.3 MB of disk space."
+            tr('status_complete'),
+            tr('msg_cleanup_complete', count=12, size="5.3 MB")
         )
         
         # Refresh the UI
@@ -625,19 +631,19 @@ class EmailCleanerGUI(QMainWindow):
         except ImportError as e:
             error_msg = f"Import error in show_sponsor: {str(e)}"
             print(error_msg)
+            logger.error(error_msg)
             QMessageBox.critical(
                 self,
-                "Import Error",
+                tr('error_title'),
                 f"Failed to load required modules: {str(e)}\n\nPlease make sure all dependencies are installed."
             )
         except Exception as e:
             error_msg = f"Unexpected error in show_sponsor: {str(e)}"
             print(error_msg)
-            import traceback
-            traceback.print_exc()
+            logger.error(error_msg, exc_info=True)
             QMessageBox.critical(
                 self,
-                "Error",
+                tr('error_title'),
                 f"An unexpected error occurred while showing the sponsor dialog.\n\n{str(e)}"
             )
         finally:
@@ -665,7 +671,7 @@ class EmailCleanerGUI(QMainWindow):
             QMessageBox.critical(
                 self,
                 tr('error_title'),
-                f"Error opening log viewer: {str(e)}"
+                tr('error_opening_log_viewer', error=str(e))
             )
     
     def log_viewer_finished(self):
@@ -676,7 +682,7 @@ class EmailCleanerGUI(QMainWindow):
     
     def check_for_updates(self):
         """Check for application updates."""
-        self.status_bar.showMessage("Checking for updates...")
+        self.status_bar.showMessage(tr('status_checking_updates'))
         
         # Get current version from the version module
         from struttura.version import __version__
@@ -692,26 +698,26 @@ class EmailCleanerGUI(QMainWindow):
     
     def on_update_available(self, release_info):
         """Handle update available event."""
-        self.status_bar.showMessage("Update available!")
+        self.status_bar.showMessage(tr('update_available'))
         
         # Show update dialog
         from struttura.updates import UpdateDialog
         dialog = UpdateDialog(release_info, self)
-        if dialog.exec_() == QDialog.Accepted:
+        if dialog.exec() == QDialog.Accepted:
             # User chose to update
             QDesktopServices.openUrl(QUrl(release_info['html_url']))
     
     def on_no_update_available(self):
         """Handle no update available event."""
-        self.status_bar.showMessage("You have the latest version.", 3000)
+        self.status_bar.showMessage(tr('update_latest'), 3000)
     
     def on_update_check_failed(self, error):
         """Handle update check failure."""
-        self.status_bar.showMessage(f"Update check failed: {error}", 5000)
+        self.status_bar.showMessage(tr('update_check_error', error=error), 5000)
         QMessageBox.warning(
             self,
-            "Update Check Failed",
-            f"Failed to check for updates: {error}"
+            tr('update_error'),
+            tr('update_check_error', error=error)
         )
     
     def load_settings(self):
@@ -757,46 +763,51 @@ class EmailCleanerGUI(QMainWindow):
             self.retranslate_ui()
             
             # Show status message
-            self.status_bar.showMessage(tr('status.language_changed').format(language=lang_code.upper()))
+            self.status_bar.showMessage(tr('status_language_changed', language=lang_code.upper()))
             
         except Exception as e:
             logger.error(f"Error changing language: {str(e)}", exc_info=True)
-            self.status_bar.showMessage(tr('error.language_change_failed'))
+            self.status_bar.showMessage(tr('error_language_change_failed'))
     
     def retranslate_ui(self):
         """Retranslate UI elements when language changes."""
         try:
             # Window title
-            self.setWindowTitle(tr('app.title').format(version=get_version_info()['full_version']))
+            self.setWindowTitle(
+                f"{tr('app_title')} {get_version_info()['full_version']}"
+            )
+            
+            # Panel labels
+            if hasattr(self, 'email_client_label'):
+                self.email_client_label.setText(tr('scan_email_client_label'))
+            if hasattr(self, 'folder_label'):
+                self.folder_label.setText(tr('folders.label'))
             
             # Email client selection
             if hasattr(self, 'client_combo') and self.client_combo.count() > 0:
                 self.client_combo.setItemText(0, tr('email_client.select'))
             
-            # Folder list
-            if hasattr(self, 'folder_list') and hasattr(self.folder_list, 'parent'):
-                folder_label = self.folder_list.parent().layout().itemAt(0).widget()
-                if isinstance(folder_label, QLabel):
-                    folder_label.setText(tr('folders.label'))
-            
-            # Tabs
-            if hasattr(self, 'tabs') and self.tabs.count() >= 2:
-                self.tabs.setTabText(0, tr('tabs.duplicates'))
-                self.tabs.setTabText(1, tr('tabs.analysis'))
+            # Tabs (order: scan, duplicates, analysis, results, tools, settings)
+            tab_keys = ['tabs.scan', 'tabs.duplicates', 'tabs.analysis',
+                        'tabs.results', 'tabs.tools', 'tabs.settings']
+            if hasattr(self, 'tabs'):
+                for index, key in enumerate(tab_keys):
+                    if index < self.tabs.count():
+                        self.tabs.setTabText(index, tr(key))
             
             # Toolbar actions
-            if hasattr(self, 'toolbar'):
-                for action in self.toolbar.actions():
-                    if action.text() == tr('actions.scan_folder') or action.text() == "Scan Folder":
-                        action.setText(tr('actions.scan_folder'))
-                    elif action.text() == tr('actions.analyze') or action.text() == "Analyze":
-                        action.setText(tr('actions.analyze'))
-                    elif action.text() == tr('actions.clean_up') or action.text() == "Clean Up":
-                        action.setText(tr('actions.clean_up'))
+            if hasattr(self, 'scan_action'):
+                self.scan_action.setText(tr('actions.scan_folder'))
+            if hasattr(self, 'analyze_action'):
+                self.analyze_action.setText(tr('actions.analyze'))
+            if hasattr(self, 'clean_action'):
+                self.clean_action.setText(tr('actions.clean_up'))
+            if hasattr(self, 'toolbar_toggle'):
+                self.toolbar_toggle.setText(tr('toolbar_show'))
             
             # Status bar
             if hasattr(self, 'status_bar'):
-                self.status_bar.showMessage(tr('status.ready'))
+                self.status_bar.showMessage(tr('status_ready'))
             
             # Menu items
             if hasattr(self, 'app_menu') and hasattr(self.app_menu, 'retranslate_ui'):
@@ -824,7 +835,7 @@ def show_splash_screen():
     
     # Add some text to the splash screen
     splash.showMessage(
-        "Loading Email Duplicate Cleaner...",
+        tr('loading_app'),
         Qt.AlignBottom | Qt.AlignHCenter,
         Qt.black
     )
