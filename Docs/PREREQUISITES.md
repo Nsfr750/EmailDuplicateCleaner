@@ -22,16 +22,19 @@ pip install -r requirements.txt
 For development, you might also want to install these additional tools:
 
 - **Black**: For code formatting
+
   ```bash
   pip install black
   ```
 
 - **Pylint**: For code linting
+
   ```bash
   pip install pylint
   ```
 
 - **pytest**: For running tests
+
   ```bash
   pip install pytest
   ```
@@ -58,12 +61,14 @@ source venv/bin/activate
 ## Building from Source
 
 1. Clone the repository:
+
    ```bash
    git clone https://github.com/Nsfr750/EmailDuplicateCleaner.git
    cd EmailDuplicateCleaner
    ```
 
 2. Install the package in development mode:
+
    ```bash
    pip install -e .
    ```

@@ -52,11 +52,14 @@ This project and everyone participating in it is governed by our [Code of Conduc
 1. Fork and clone the repository
 2. Create a virtual environment
 3. Install dependencies:
+
    ```bash
    pip install -r requirements.txt
    pip install -r requirements-dev.txt  # For development dependencies
    ```
+
 4. Install pre-commit hooks:
+
    ```bash
    pre-commit install
    ```
@@ -73,7 +76,7 @@ This project and everyone participating in it is governed by our [Code of Conduc
 
 We follow [Conventional Commits](https://www.conventionalcommits.org/):
 
-```
+```text
 <type>[optional scope]: <description>
 
 [optional body]
@@ -82,7 +85,8 @@ We follow [Conventional Commits](https://www.conventionalcommits.org/):
 ```
 
 Example:
-```
+
+```text
 feat(ui): add dark mode support
 
 Add a new dark mode theme option in the settings panel.

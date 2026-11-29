@@ -42,10 +42,6 @@ Current version: **2.6.0** — the project follows [Semantic Versioning](https:/
 - [x] Support custom duplicate-detection strategies (plugin system)
 - [x] Automatic scan scheduling (Task Scheduler/cron integrations)
 
-## 🚀 Long term (3.x)
-
-- [ ] Native packaging for multiple OSes (Windows, possible macOS/Linux desktop ports)
-
 ## 📌 Notes
 
 - Completed work is documented in [CHANGELOG.md](CHANGELOG.md).

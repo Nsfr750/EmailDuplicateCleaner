@@ -106,7 +106,7 @@ python email_cleaner_web.py        # then open http://localhost:5000
 #### Detection criteria quick reference
 
 | Criteria | What is compared | When to use it |
-|----------|------------------|----------------|
+| -------- | ---------------- | -------------- |
 | `strict` | Headers **and** body | Exact copies only (safest) |
 | `content` | Body only | Same message re-sent with different headers |
 | `headers` | Headers only | Fast pass over very large folders |
@@ -142,7 +142,7 @@ Perform actions on multiple emails at once:
 ## Keyboard Shortcuts
 
 | Shortcut | Action |
-|----------|--------|
+| -------- | ------ |
 | F5 | Refresh view |
 | Del | Delete selected emails |
 | Ctrl+A | Select all emails |
