@@ -1,14 +1,14 @@
 # Security Policy
 
+Applies to Email Duplicate Cleaner **2.6.0** and later.
+
 ## Supported Versions
 
-| Version | Supported          | End of Life |
-|---------|-------------------|-------------|
-| 2.5.x   | :white_check_mark:| TBD         |
-| 2.4.x   | :white_check_mark:| TBD         |
-| 2.3.x   | :white_check_mark:| TBD         |
-| 2.2.x   | :white_check_mark:| TBD         |
-| < 2.2.0 | :x:               | 2024-12-31  |
+| Version | Supported           | End of Life |
+| ------- | ------------------- | ----------- |
+| 2.6.x   | :white_check_mark:  | TBD         |
+| 2.5.x   | :white_check_mark:  | 2026-12-31  |
+| <= 2.4.x | :x:                | 2026-11-29  |
 
 ## Reporting a Vulnerability
 
@@ -16,7 +16,7 @@ We take the security of our EmailDuplicateCleaner project seriously. If you've d
 
 ### How to Report
 
-Please report security vulnerabilities by emailing our security team at nsfr750@yandex.com with the subject line: `[SECURITY] Vulnerability Report - [Brief Description]`
+Please report security vulnerabilities by emailing our security team at info@tuxxle.org with the subject line: `[SECURITY] Vulnerability Report - [Brief Description]`
 
 **Required Information:**
 - Detailed description of the vulnerability
@@ -71,6 +71,20 @@ EmailDuplicateCleaner handles sensitive email data. We are committed to:
 - Implementing appropriate encryption for sensitive operations
 - Following data minimization principles
 
+### Local data stores
+
+The application keeps all state on your machine; nothing is sent to
+third parties:
+
+- `email_hashes.db` — a SQLite cache of *hashes* (not message content)
+  used to speed up repeat scans; delete it anytime to reset the cache
+- `duplicate_cleaner.db` (Web UI) — scan/clean history records with
+  metadata only (subjects, senders, dates)
+- `QSettings` (GUI) — window geometry, theme and the `firstRunCompleted`
+  flag
+- Scheduled scans installed via `--schedule` run locally through the
+  Windows Task Scheduler or your user crontab
+
 ## Security Updates
 
 We release security updates through:
@@ -88,7 +102,7 @@ We follow responsible disclosure guidelines:
 
 ## Contact
 
-**Security Team**: nsfr750@yandex.com  
+**Security Team**: info@tuxxle.org  
 **Project Maintainer**: Nsfr750  
 **PGP Key**: Available upon request  
 **Security Updates**: Watch/Star the GitHub repository for notifications
