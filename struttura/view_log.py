@@ -4,6 +4,7 @@ Log Viewer for Email Duplicate Cleaner
 This module provides a log viewer window with filtering and management capabilities.
 """
 
+import logging
 import os
 from pathlib import Path
 from datetime import datetime
@@ -286,11 +287,29 @@ class LogViewer(QDialog):
         
         if reply == QMessageBox.Yes:
             try:
+                # The active FileHandler keeps the file open on Windows;
+                # release it first so the file can be deleted.
+                root_logger = logging.getLogger()
+                target = str(self.current_log_file.resolve())
+                closed_handler = None
+                for handler in root_logger.handlers[:]:
+                    if (isinstance(handler, logging.FileHandler) and
+                            os.path.abspath(handler.baseFilename) == target):
+                        closed_handler = handler
+                        handler.close()
+                        root_logger.removeHandler(handler)
                 # Move to trash instead of permanent deletion
                 if send2trash is not None:
                     send2trash(str(self.current_log_file))
                 else:
                     os.remove(str(self.current_log_file))
+                if closed_handler is not None:
+                    # Recreate the handler so logging continues to a
+                    # fresh file with the same name.
+                    new_handler = logging.FileHandler(target, encoding='utf-8')
+                    new_handler.setLevel(closed_handler.level)
+                    new_handler.setFormatter(closed_handler.formatter)
+                    root_logger.addHandler(new_handler)
                 self.load_log_files()  # Refresh the log file list
                 QMessageBox.information(
                     self,

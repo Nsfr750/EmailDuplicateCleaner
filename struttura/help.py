@@ -794,12 +794,16 @@ class HelpDialog(QDialog):
     
     def closeEvent(self, event):
         """Handle close event with fade-out animation."""
+        if getattr(self, '_closing', False):
+            event.accept()
+            return
+        self._closing = True
         self.animation = QPropertyAnimation(self, b"windowOpacity")
         self.animation.setDuration(150)
         self.animation.setStartValue(1)
         self.animation.setEndValue(0)
         self.animation.setEasingCurve(QEasingCurve.InOutQuad)
-        self.animation.finished.connect(super().close)
+        self.animation.finished.connect(self.close)
         self.animation.start()
         event.ignore()  # Prevent immediate close
 
