@@ -96,10 +96,8 @@ class SponsorDialog(QDialog):
         
         # Monero
         monero_address = "47Jc6MC47WJVFhiQFYwHyBNQP5BEsjUPG6tc8R37FwcTY8K5Y3LvFzveSXoGiaDQSxDrnCUBJ5WBj6Fgmsfix8VPD4w3gXF"
-        monero_display = "XMR XMR XMR XMR XMR XMR XMR XMR XMR XMR XMR XMR XMR XMR XMR XMR XMR XMR XMR XMR XMR XMR XMR XMR "
         monero_label = QLabel("Monero:")
-        monero_xmr = monero_address
-        monero_address_label = QLabel(monero_display)
+        monero_address_label = QLabel(monero_address)
         monero_address_label.setStyleSheet("""
             QLabel {
                 font-family: monospace;
@@ -171,8 +169,8 @@ class SponsorDialog(QDialog):
         else:
             # QR code not available, adjust layout
             grid.addWidget(QLabel("<h3>>Ways to Support:</h3>"), 0, 0, 1, 2)
-            grid.addWidget(github_label, 1, 0, 1, 2)
-            grid.addWidget(paypal_label, 2, 0, 1, 2)
+            grid.addWidget(github_button, 1, 0, 1, 2)
+            grid.addWidget(paypal_button, 2, 0, 1, 2)
             grid.addWidget(monero_label, 3, 0, 1, 2)
             grid.addWidget(monero_address_label, 4, 0, 1, 2)
             

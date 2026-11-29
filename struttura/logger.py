@@ -112,16 +112,22 @@ class ThreadSafeLogger:
         logging.info(f"{'='*50}")
     
     def _setup_daily_rotation(self):
-        """Set up a timer to check for log rotation at midnight."""
+        """Set up a timer to check for log rotation at midnight.
+
+        Uses ``threading.Timer`` instead of ``QTimer`` so the logger can
+        be initialized before ``QApplication`` exists (module import
+        time) — a real hazard in frozen/windowed executables.
+        """
         # Calculate time until midnight
         now = datetime.datetime.now()
         tomorrow = now.replace(hour=0, minute=0, second=0, microsecond=0) + datetime.timedelta(days=1)
-        msec_until_midnight = (tomorrow - now).total_seconds() * 1000
+        sec_until_midnight = (tomorrow - now).total_seconds()
         
         # Set up timer to check for rotation
-        self._rotation_timer = QTimer()
-        self._rotation_timer.timeout.connect(self._check_log_rotation)
-        self._rotation_timer.start(msec_until_midnight)
+        self._rotation_timer = threading.Timer(
+            sec_until_midnight, self._check_log_rotation)
+        self._rotation_timer.daemon = True
+        self._rotation_timer.start()
     
     def _check_log_rotation(self):
         """Check if we need to rotate the log file based on date change."""

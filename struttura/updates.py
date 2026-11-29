@@ -7,7 +7,6 @@ and notify the user when a new version is available.
 
 import logging
 import json
-import requests
 import sys
 import os
 from pathlib import Path
@@ -97,6 +96,7 @@ class UpdateChecker(QObject):
         # Start a thread to perform the network request
         def do_check():
             try:
+                import requests
                 response = requests.get(self.update_url, timeout=10)
                 response.raise_for_status()
                 release = response.json()

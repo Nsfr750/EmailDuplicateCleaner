@@ -7,7 +7,10 @@ This module provides a log viewer window with filtering and management capabilit
 import os
 from pathlib import Path
 from datetime import datetime
-from send2trash import send2trash
+try:
+    from send2trash import send2trash
+except ImportError:
+    send2trash = None  # optional dependency; deletion falls back to os.remove
 
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QComboBox, QPushButton, QTextEdit,
@@ -284,7 +287,10 @@ class LogViewer(QDialog):
         if reply == QMessageBox.Yes:
             try:
                 # Move to trash instead of permanent deletion
-                send2trash(str(self.current_log_file))
+                if send2trash is not None:
+                    send2trash(str(self.current_log_file))
+                else:
+                    os.remove(str(self.current_log_file))
                 self.load_log_files()  # Refresh the log file list
                 QMessageBox.information(
                     self,

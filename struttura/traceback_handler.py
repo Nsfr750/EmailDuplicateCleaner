@@ -101,21 +101,29 @@ def show_traceback(exc_type: Type[BaseException], exc_value: BaseException, exc_
         exc_value: The exception value.
         exc_tb: The traceback object.
     """
+    # Let Ctrl+C / interpreter shutdown behave normally instead of
+    # opening a dialog during teardown.
+    if issubclass(exc_type, (KeyboardInterrupt, SystemExit)):
+        sys.__excepthook__(exc_type, exc_value, exc_tb)
+        return
+
     tb_string = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
     error_message = str(exc_value)
     logging.critical("Unhandled exception:\n%s", tb_string)
     
     # Create a QApplication if one doesn't exist
+    created_app = False
     app = QApplication.instance()
     if app is None:
         app = QApplication(sys.argv)
+        created_app = True
     
     # Show the error dialog
     dialog = ExceptionDialog(error_message, tb_string)
     dialog.exec()
     
     # If we created the QApplication, we should clean it up
-    if app is not QApplication.instance():
+    if created_app:
         app.quit()
 
 

@@ -13,7 +13,6 @@ send2trash>=1.8.3
 markdown>=3.5
 reportlab>=4.0.0
 
-
 # Web Interface
 flask>=3.0.0
 flask-cors>=4.0.0

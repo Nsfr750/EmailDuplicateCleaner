@@ -7,6 +7,20 @@ for the Email Duplicate Cleaner application.
 
 import os
 import sys
+
+# In frozen/windowed builds (e.g. Nuitka onefile with the console
+# disabled) sys.stdout/sys.stderr are None: route them to a crash log so
+# early errors and Qt warnings are captured instead of aborting silently.
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, 'w', encoding='utf-8', errors='replace')
+if sys.stderr is None:
+    try:
+        os.makedirs('logs', exist_ok=True)
+        sys.stderr = open(os.path.join('logs', 'stderr.log'), 'a',
+                          encoding='utf-8', errors='replace')
+    except OSError:
+        sys.stderr = sys.stdout
+
 import logging
 from pathlib import Path
 from typing import Optional, List, Dict, Any, Tuple
@@ -205,6 +219,30 @@ class EmailCleanerGUI(QMainWindow):
         
         # Add splitter to main layout
         main_layout.addWidget(content_splitter)
+        
+        # Bottom bar - Exit button at bottom right (red bg, white text)
+        bottom_bar = QHBoxLayout()
+        bottom_bar.addStretch(1)
+        self.exit_button = QPushButton(tr('quit_button'))
+        self.exit_button.setStyleSheet("""
+            QPushButton {
+                background-color: #c62828;
+                color: white;
+                border: none;
+                padding: 8px 24px;
+                font-weight: bold;
+                border-radius: 4px;
+            }
+            QPushButton:hover {
+                background-color: #b71c1c;
+            }
+            QPushButton:pressed {
+                background-color: #8e0000;
+            }
+        """)
+        self.exit_button.clicked.connect(self.close)
+        bottom_bar.addWidget(self.exit_button)
+        main_layout.addLayout(bottom_bar)
         
         # Load email clients
         self.load_email_clients()
@@ -809,6 +847,10 @@ class EmailCleanerGUI(QMainWindow):
             if hasattr(self, 'status_bar'):
                 self.status_bar.showMessage(tr('status_ready'))
             
+            # Exit button
+            if hasattr(self, 'exit_button'):
+                self.exit_button.setText(tr('quit_button'))
+            
             # Menu items
             if hasattr(self, 'app_menu') and hasattr(self.app_menu, 'retranslate_ui'):
                 self.app_menu.retranslate_ui()
@@ -901,7 +943,11 @@ def main():
         print(f"Fatal error: {e}")
         import traceback
         traceback.print_exc()
-        input("Press Enter to exit...")
+        if sys.stdin is not None:
+            try:
+                input("Press Enter to exit...")
+            except (EOFError, OSError):
+                pass
         return 1
 
 

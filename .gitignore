@@ -62,8 +62,6 @@ build/
 *.egg-info/
 cli.bat
 gui.bat
-EmailDupFinder.exe
-INFO.txt
-/venv_py39
+*.exe
+/venv*
 /setup
-nul

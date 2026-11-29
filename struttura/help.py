@@ -19,7 +19,11 @@ Copyright © 2024-2026 Nsfr750 - All rights reserved
 
 import sys
 import os
-import markdown
+try:
+    import markdown
+except ImportError:
+    # Optional dependency: callers fall back to plain-text rendering
+    markdown = None
 from pathlib import Path
 from typing import Optional, Dict, List, Tuple, Any, Union, Callable
 
