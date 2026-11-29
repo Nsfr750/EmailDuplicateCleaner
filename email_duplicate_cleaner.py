@@ -18,6 +18,7 @@ import mailbox
 import hashlib
 import re
 import argparse
+import gc
 import time
 import email
 import email.utils
@@ -30,6 +31,7 @@ from datetime import datetime
 from collections import defaultdict
 from typing import Dict, List, Set, Tuple, Optional, Any, Union, Generator
 from email_analyzer import EmailAnalyzer
+from struttura.detectors import BUILTIN_STRATEGIES, get_strategy
 
 # Try to import rich for enhanced UI
 try:
@@ -68,7 +70,10 @@ EMAIL_CLIENT_PATHS = {
     ],
     'outlook': [
         os.path.expanduser("~/Documents/Outlook Files"),            # Common Outlook storage location
+        os.path.expanduser("~/Documents/Outlook File"),             # Singular variant
         os.path.expanduser("~/AppData/Local/Microsoft/Outlook"),    # Windows Outlook OST/PST location
+        os.path.expanduser("~/OneDrive/Documents/Outlook Files"),   # OneDrive-redirected Documents
+        os.path.expanduser("~/AppData/Local/Microsoft/Office/16.0/Outlook"), # Office 365 data
     ],
     'generic_maildir': [
         os.path.expanduser("~/Maildir"),                            # Standard Maildir location
@@ -162,15 +167,45 @@ class ThunderbirdMailHandler(BaseEmailClientHandler):
                 profile_dirs = self._parse_profiles_ini(profiles_ini, base_path)
                 found_profiles.extend(profile_dirs)
             
-            # Direct search for profile directories (fallback)
+            # installs.ini lists the profile used by each Thunderbird install
+            installs_ini = os.path.join(base_path, "installs.ini")
+            if os.path.exists(installs_ini):
+                try:
+                    with open(installs_ini, 'r', encoding='utf-8', errors='ignore') as f:
+                        for line in f:
+                            line = line.strip()
+                            if line.startswith('Default='):
+                                rel = line.split('=', 1)[1].strip()
+                                full = rel if os.path.isabs(rel) else os.path.join(base_path, rel)
+                                if os.path.isdir(full):
+                                    found_profiles.append(full)
+                except Exception as e:
+                    logger.warning(f"Error parsing installs.ini: {e}")
+            
+            # Direct search for profile directories (fallback).
+            # Matches .default, .default-release, .default-esr, .default-nightly
             if not found_profiles:
                 for item in os.listdir(base_path):
                     item_path = os.path.join(base_path, item)
-                    if os.path.isdir(item_path) and item.endswith(".default"):
+                    if os.path.isdir(item_path) and '.default' in item:
                         found_profiles.append(item_path)
+            
+            # Thunderbird Portable layout: <install>/Data/profile
+            portable_profile = os.path.join(base_path, 'Data', 'profile')
+            if os.path.isdir(portable_profile):
+                found_profiles.append(portable_profile)
         
-        self.profile_paths = found_profiles
-        return found_profiles
+        # Remove duplicates while preserving order
+        seen = set()
+        unique_profiles = []
+        for path in found_profiles:
+            normalized = os.path.normcase(os.path.normpath(path))
+            if normalized not in seen:
+                seen.add(normalized)
+                unique_profiles.append(path)
+        
+        self.profile_paths = unique_profiles
+        return unique_profiles
     
     def _parse_profiles_ini(self, profiles_ini_path: str, base_path: str) -> List[str]:
         """Parse the profiles.ini file to extract profile paths."""
@@ -442,10 +477,10 @@ class OutlookHandler(BaseEmailClientHandler):
             if not os.path.exists(base_path):
                 continue
                 
-            # Scan for .pst and .ost files
+            # Scan for .pst, .ost and .nst files (case-insensitive)
             for root, dirs, files in os.walk(base_path):
                 for file in files:
-                    if file.endswith('.pst') or file.endswith('.ost'):
+                    if file.lower().endswith(('.pst', '.ost', '.nst')):
                         found_profiles.append(root)
                         break
         
@@ -460,12 +495,12 @@ class OutlookHandler(BaseEmailClientHandler):
         mail_folders = []
         
         for profile_path in self.profile_paths:
-            # Scan for PST/OST files
+            # Scan for PST/OST/NST files (case-insensitive)
             for root, dirs, files in os.walk(profile_path):
                 for file in files:
-                    if file.endswith('.pst') or file.endswith('.ost'):
+                    if file.lower().endswith(('.pst', '.ost', '.nst')):
                         file_path = os.path.join(root, file)
-                        mail_type = 'pst' if file.endswith('.pst') else 'ost'
+                        mail_type = file.rsplit('.', 1)[1].lower()
                         folder_name = "Outlook Files"
                         rel_path = os.path.relpath(root, profile_path)
                         display_path = folder_name
@@ -586,11 +621,18 @@ class EmailClientManager:
                 'content': Body hash only
                 'headers': Message-ID + Date + From + Subject
                 'subject-sender': Subject + From
-                
+                Any other name registered via
+                :func:`struttura.detectors.register_strategy` (custom plugin)
+
         Notes:
             In demo mode, messages with specific Message-IDs are treated as duplicates
             to demonstrate the functionality of the tool.
         """
+        # Custom strategies registered via the plugin system take precedence
+        custom_strategy = get_strategy(method)
+        if custom_strategy is not None:
+            return custom_strategy(msg)
+
         # Get message headers
         subject = msg.get('Subject', '')
         from_addr = msg.get('From', '')
@@ -701,7 +743,7 @@ class EmailClientManager:
                         message_hash_map[msg['hash']] = []
                     message_hash_map[msg['hash']].append({
                         'key': msg['key'],
-                        'message': msg.get('message'),
+                        'path': msg['path'],
                         'subject': msg['subject'],
                         'from': msg['from'],
                         'date': msg['date'],
@@ -738,6 +780,10 @@ class EmailClientManager:
             # Sort groups by number of duplicates (descending)
             duplicate_groups.sort(key=lambda x: x['count'], reverse=True)
             self.duplicate_groups = duplicate_groups
+            
+            # Free transient structures promptly on very large mailboxes
+            message_hash_map.clear()
+            gc.collect()
             
             if self.console:
                 progress.update(task, completed=100, visible=False)
@@ -786,15 +832,21 @@ class EmailClientManager:
                         if cached_hash is not None:
                             message_hash = cached_hash
                         else:
-                            # Compute hash if not in cache
-                            message_hash = compute_email_hash_fast(msg, hash_method)
+                            # Semantic criteria ('strict', 'content', 'headers',
+                            # 'subject-sender' or a registered plugin) go through
+                            # compute_email_hash; raw algorithms ('xxh64', 'md5',
+                            # 'sha1'...) use the optimized hasher.
+                            if hash_method in BUILTIN_STRATEGIES or get_strategy(hash_method):
+                                message_hash = self.compute_email_hash(msg, hash_method)
+                            else:
+                                message_hash = compute_email_hash_fast(msg, hash_method)
                             # Update cache
                             if cache:
                                 cache.set_hash(message_id, message_hash, mbox_path, hash_method)
                         
                         chunk_messages.append({
                             'key': j,
-                            'message': msg,  # Store message object for later use
+                            'path': mbox_path,
                             'hash': message_hash,
                             'subject': msg.get('Subject', '(No Subject)'),
                             'from': msg.get('From', '(No Sender)'),
@@ -848,7 +900,7 @@ class EmailClientManager:
                             
                         message_hash_map[email_hash].append({
                             'key': msg_key,
-                            'message': message,
+                            'path': folder_info['path'],
                             'subject': message.get('Subject', '(No Subject)'),
                             'from': message.get('From', '(No Sender)'),
                             'date': message.get('Date', ''),
@@ -871,7 +923,7 @@ class EmailClientManager:
                         
                     message_hash_map[email_hash].append({
                         'key': msg_key,
-                        'message': message,
+                        'path': folder_info['path'],
                         'subject': message.get('Subject', '(No Subject)'),
                         'from': message.get('From', '(No Sender)'),
                         'date': message.get('Date', ''),
@@ -908,6 +960,9 @@ class EmailClientManager:
             
             # Sort groups by number of duplicates (descending)
             duplicate_groups.sort(key=lambda x: x['count'], reverse=True)
+            self.duplicate_groups = duplicate_groups
+            message_hash_map.clear()
+            gc.collect()
             return duplicate_groups
             
         except Exception as e:
@@ -917,6 +972,9 @@ class EmailClientManager:
             else:
                 print(error_msg)
             return []
+        finally:
+            if 'mbox' in locals():
+                mbox.close()
     
     def display_duplicate_groups(self, limit: Optional[int] = None) -> None:
         """Display the identified duplicate groups."""
@@ -1023,7 +1081,18 @@ class EmailClientManager:
             return {"error": f"Invalid message index: {msg_idx}"}
             
         msg_info = messages[msg_idx]
-        message = msg_info['message']
+
+        # Messages are stored lazily (path + key) to keep memory usage low;
+        # re-open the mailbox and parse the message on demand.
+        message = msg_info.get('message')
+        if message is None:
+            mbox_path = msg_info.get('path') or self.current_folder['path']
+            try:
+                mbox = mailbox.mbox(mbox_path)
+                message = mbox[msg_info['key']]
+                mbox.close()
+            except Exception as e:
+                return {"error": f"Could not load message from {mbox_path}: {str(e)}"}
         
         # Get all headers
         headers = {}
@@ -1393,6 +1462,78 @@ def create_test_mailbox():
     
     return temp_dir, profile_dir
 
+# Backward-compatible alias: scanning, grouping, deletion and content
+# retrieval all live on EmailClientManager. Web/GUI/CLI code keeps the
+# historical DuplicateEmailFinder name for the same class.
+DuplicateEmailFinder = EmailClientManager
+
+
+def _email_matches_filters(email_info: Dict[str, Any], sender: str = '',
+                            subject: str = '', folder: str = '',
+                            date_from: str = '', date_to: str = '') -> bool:
+    """Check whether one message metadata dict matches the filters.
+
+    All filters are case-insensitive substring matches; empty filters
+    always match. Dates compare lexically on the raw header string.
+    """
+    if sender and sender.lower() not in str(email_info.get('from', '')).lower():
+        return False
+    if subject and subject.lower() not in str(email_info.get('subject', '')).lower():
+        return False
+    if folder and folder.lower() not in str(email_info.get('folder', '')).lower():
+        return False
+    date = str(email_info.get('date', ''))
+    if date_from and date and date < date_from:
+        return False
+    if date_to and date and date > date_to:
+        return False
+    return True
+
+
+def filter_duplicate_groups(groups: List[Any], sender: str = '',
+                            subject: str = '', folder: str = '',
+                            min_count: int = 0, date_from: str = '',
+                            date_to: str = '') -> List[Any]:
+    """Filter duplicate groups by message metadata.
+
+    Supports both core format ([{'hash', 'count', 'messages': [...]}])
+    and the GUI's list-of-lists format. A group is kept when at least
+    one message matches all given filters.
+
+    Args:
+        groups: Duplicate groups produced by a scan.
+        sender: Substring to match against the From header.
+        subject: Substring to match against the Subject.
+        folder: Substring to match against the folder/display name.
+        min_count: Minimum number of messages in the group.
+        date_from: Earliest allowed Date header (inclusive, string compare).
+        date_to: Latest allowed Date header (inclusive, string compare).
+
+    Returns:
+        Filtered list in the same structure as the input.
+    """
+    def matches(msg):
+        return _email_matches_filters(
+            msg, sender=sender, subject=subject,
+            folder=folder, date_from=date_from, date_to=date_to)
+
+    filtered = []
+    for group in groups:
+        if isinstance(group, dict) and 'messages' in group:
+            msgs = group['messages']
+            if min_count and len(msgs) < min_count:
+                continue
+            if not any(matches(m) for m in msgs):
+                continue
+        else:
+            if min_count and len(group) < min_count:
+                continue
+            if not any(matches(m) for m in group):
+                continue
+        filtered.append(group)
+    return filtered
+
+
 def main():
     """Main function to run the Email Duplicate Cleaner."""
     parser = argparse.ArgumentParser(
@@ -1409,16 +1550,42 @@ def main():
     cli_group.add_argument("--scan-all", action="store_true", help="Scan all found email client profiles")
     cli_group.add_argument("--client", type=str, choices=["thunderbird", "apple_mail", "outlook", "generic", "all"],
                          default="all", help="Email client to scan (default: all)")
-    cli_group.add_argument("--criteria", type=str, choices=["strict", "content", "headers", "subject-sender"],
-                         default="strict", help="Criteria for detecting duplicates (default: strict)")
+    cli_group.add_argument("--criteria", type=str,
+                         default="strict",
+                         help="Duplicate detection criteria: strict, content, headers, "
+                              "subject-sender, a raw hash algorithm (xxh64, md5, sha1...), "
+                              "or a registered plugin strategy (default: strict)")
     cli_group.add_argument("--auto-clean", action="store_true", 
                          help="Automatically clean duplicates without interactive selection")
     cli_group.add_argument("--list-folders", action="store_true", 
                          help="List mail folders and exit without scanning")
+    cli_group.add_argument("--schedule", type=str, metavar="FREQ",
+                         help="Install a scheduled scan (daily, weekly, monthly) "
+                              "using Windows Task Scheduler or cron")
+    cli_group.add_argument("--unschedule", action="store_true",
+                         help="Remove the scheduled scan")
     cli_group.add_argument("--demo", action="store_true", 
                          help="Run in demo mode with test emails")
     
     args = parser.parse_args()
+    
+    # Handle scheduling options and exit
+    if args.schedule or args.unschedule:
+        from struttura.scheduler import install_schedule, remove_schedule
+        try:
+            if args.unschedule:
+                remove_schedule()
+            else:
+                install_schedule(args.schedule.lower(), scan_args={
+                    'client': args.client,
+                    'criteria': args.criteria,
+                    'scan_path': args.scan_path,
+                    'auto_clean': args.auto_clean,
+                })
+        except (ValueError, RuntimeError) as e:
+            print(f"Error: {e}")
+            sys.exit(1)
+        sys.exit(0)
     
     # Check if GUI is requested
     if args.gui:
@@ -1555,10 +1722,10 @@ def main():
     
     if console:
         console.print(f"\n[bold]Duplicate detection criteria:[/bold] {args.criteria}")
-        console.print(f"  {criteria_desc[args.criteria]}")
+        console.print(f"  {criteria_desc.get(args.criteria, 'Custom/plugin strategy')}")
     else:
         print(f"\nDuplicate detection criteria: {args.criteria}")
-        print(f"  {criteria_desc[args.criteria]}")
+        print(f"  {criteria_desc.get(args.criteria, 'Custom/plugin strategy')}")
     
     # Scan each selected folder
     total_dupes = 0
@@ -1608,85 +1775,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-    def get_email_content(self, group_idx: int, msg_idx: int) -> Dict[str, Any]:
-        """
-        Get the full content of an email in a duplicate group.
-        
-        Args:
-            group_idx: Index of the duplicate group
-            msg_idx: Index of the message within the group
-            
-        Returns:
-            Dictionary with email headers and content
-        """
-        if group_idx < 0 or group_idx >= len(self.duplicate_groups):
-            return {'error': f'Invalid group index: {group_idx}'}
-            
-        group = self.duplicate_groups[group_idx]
-        
-        if msg_idx < 0 or msg_idx >= len(group['messages']):
-            return {'error': f'Invalid message index: {msg_idx}'}
-            
-        msg_info = group['messages'][msg_idx]
-        
-        try:
-            # Open the email file
-            if self.is_demo_mode:
-                # In demo mode, construct a simpler representation
-                headers = {
-                    'From': msg_info['from'],
-                    'To': 'recipient@example.com',
-                    'Date': msg_info['date'],
-                    'Subject': msg_info['subject'],
-                    'Message-ID': msg_info.get('message_id', '<demo_id>'),
-                }
-                
-                # Get pre-defined body based on the subject
-                if 'Monthly Report' in msg_info['subject']:
-                    body = 'This is the monthly report for March 2025.\n\nSales have increased by 15% compared to last month.\n\nPlease review the attached spreadsheet for details.'
-                elif 'Meeting' in msg_info['subject']:
-                    body = 'Let\'s meet to discuss the project status.\n\nProposed agenda:\n1. Project timeline\n2. Budget allocation\n3. Resource planning'
-                elif 'Reminder' in msg_info['subject']:
-                    body = 'Just a reminder about the upcoming deadline on Friday.\n\nPlease submit your reports by end of day.'
-                else:
-                    body = f'This is a demo email with subject: {msg_info["subject"]}\n\nThe content is generated for demonstration purposes.'
-                
-            else:
-                # For real emails, read from the file
-                filepath = msg_info['filepath']
-                
-                if not os.path.exists(filepath):
-                    return {'error': f'Email file not found: {filepath}'}
-                
-                # Parse the email file
-                with open(filepath, 'rb') as f:
-                    msg = email.message_from_binary_file(f)
-                
-                # Extract headers
-                headers = {
-                    'From': msg.get('From', ''),
-                    'To': msg.get('To', ''),
-                    'Cc': msg.get('Cc', ''),
-                    'Date': msg.get('Date', ''),
-                    'Subject': msg.get('Subject', ''),
-                    'Message-ID': msg.get('Message-ID', ''),
-                }
-                
-                # Extract body
-                if msg.is_multipart():
-                    body = ''
-                    for part in msg.get_payload():
-                        if part.get_content_type() == 'text/plain':
-                            body += part.get_payload(decode=True).decode('utf-8', errors='replace')
-                else:
-                    body = msg.get_payload(decode=True).decode('utf-8', errors='replace')
-            
-            return {
-                'headers': headers,
-                'body': body,
-                'subject': msg_info['subject']
-            }
-            
-        except Exception as e:
-            return {'error': f'Error retrieving email content: {str(e)}'}

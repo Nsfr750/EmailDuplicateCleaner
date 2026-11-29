@@ -20,7 +20,7 @@ from io import StringIO
 from email_duplicate_cleaner import (
     EmailClientManager, DuplicateEmailFinder, create_test_mailbox,
     BaseEmailClientHandler, ThunderbirdMailHandler, AppleMailHandler,
-    OutlookHandler, GenericMailHandler
+    OutlookHandler, GenericMailHandler, filter_duplicate_groups
 )
 from struttura.help import get_help_content
 from db_init import (
@@ -1512,6 +1512,45 @@ def api_get_results():
             'message': f"Error getting results: {str(e)}"
         })
 
+@app.route('/api/filter_results', methods=['POST'])
+def api_filter_results():
+    """Filter scan results by sender/subject/folder/min count/date range"""
+    try:
+        data = request.get_json(silent=True) or {}
+        filtered = filter_duplicate_groups(
+            global_state['duplicate_groups'],
+            sender=data.get('sender', ''),
+            subject=data.get('subject', ''),
+            folder=data.get('folder', ''),
+            min_count=int(data.get('min_count', 0) or 0),
+            date_from=data.get('date_from', ''),
+            date_to=data.get('date_to', ''),
+        )
+
+        groups_data = []
+        for group in filtered:
+            emails_data = [{
+                'date': e.get('date', ''),
+                'from': e.get('from', ''),
+                'subject': e.get('subject', ''),
+                'folder_path': e.get('folder', '')
+            } for e in group['messages']]
+            groups_data.append({
+                'count': len(group['messages']),
+                'emails': emails_data
+            })
+
+        return jsonify({
+            'success': True,
+            'groups': groups_data
+        })
+    except Exception as e:
+        logger.error(f"Error filtering results: {str(e)}")
+        return jsonify({
+            'success': False,
+            'message': f"Error filtering results: {str(e)}"
+        })
+
 @app.route('/api/view_email/<int:group_index>/<int:email_index>', methods=['GET'])
 def api_view_email(group_index, email_index):
     """Get full content of a specific email"""
@@ -1536,18 +1575,17 @@ def api_view_email(group_index, email_index):
                 'message': f'Invalid email index: {email_index}'
             })
 
-        # Get the email content using DuplicateEmailFinder's method
-        msg_info = group['messages'][email_index]
-        message = msg_info.get('message')
-        if not message:
+        # Get the email content using DuplicateEmailFinder's lazy-loading method
+        email_data = global_state['duplicate_finder'].get_email_content(group_index, email_index)
+        if 'error' in email_data:
             return jsonify({
                 'success': False,
-                'message': 'Message content not available'
+                'message': email_data['error']
             })
 
         return jsonify({
             'success': True,
-            'email': message
+            'email': email_data
         })
     except Exception as e:
         logger.error(f"Error viewing email: {str(e)}")

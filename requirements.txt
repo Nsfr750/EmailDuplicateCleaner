@@ -10,7 +10,8 @@ PySide6>=6.5.0
 Wand>=0.6.11
 qrcode>=7.3.1
 send2trash>=1.8.3
-markdown>=3.5.0
+markdown>=3.5
+reportlab>=4.0.0
 
 
 # Web Interface
@@ -23,6 +24,7 @@ werkzeug>=3.0.1
 # Utilities
 requests>=2.31.0
 beautifulsoup4>=4.12.2
+xxhash>=3.4.0      # Fast hashing for the optimized scan path (optional, falls back to sha256)
 
 # Development and Testing
 pytest>=7.4.3

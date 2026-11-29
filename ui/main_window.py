@@ -84,6 +84,20 @@ class EmailCleanerGUI(QMainWindow):
         # Load settings
         self.load_settings()
         
+        # Show the first-run wizard once, then apply the chosen client
+        from .first_run_wizard import run_first_run_wizard
+        client = run_first_run_wizard(self)
+        if client:
+            client_radios = {
+                'all': self.scan_tab.radio_client_all,
+                'thunderbird': self.scan_tab.radio_client_tb,
+                'apple_mail': self.scan_tab.radio_client_am,
+                'outlook': self.scan_tab.radio_client_ol,
+                'generic': self.scan_tab.radio_client_gen,
+            }
+            if client in client_radios:
+                client_radios[client].setChecked(True)
+        
         # Check for updates after a short delay
         QTimer.singleShot(2000, self.check_for_updates)
     

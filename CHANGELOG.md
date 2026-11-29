@@ -5,10 +5,12 @@ All notable changes to Email Duplicate Cleaner will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 🚧 [Unreleased]
+## 🚧 [Unreleased] — 2.6.0
 
 ### 🛠 Fixed
 
+- **Core**: fixed `_process_mailbox_chunked` passing semantic criteria (e.g. `strict`) to `hashlib.new()`, which silently produced zero duplicates on the optimized scan path; semantic criteria now go through `compute_email_hash` and raw algorithms through `compute_email_hash_fast`
+- **Core**: fixed the `DuplicateEmailFinder` name imported by the Web UI and CLI but never defined — it is now an alias of `EmailClientManager`, which owns scanning/grouping/deletion
 - **Web UI**: fixed `/api/scan_folders` calling the non-existent `scan_folders_for_duplicates` function and removed unreachable dead code
 - **Web UI**: fixed `request.json` being accessed from the scan thread outside the Flask request context, which aborted scans before history was recorded
 - **Web UI**: fixed `/api/clean_all_groups` calling `api_clean_groups` with an ignored `json=` keyword; cleaning logic extracted into `start_cleaning_thread`
@@ -22,6 +24,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🆕 Added
 
+- `api.py`: stable public API (`EmailCleanerAPI`) for external integrations — profile detection, folder listing, scanning, deletion, content access and result filtering
+- `struttura/detectors.py`: plugin system for custom duplicate-detection strategies — function callables, `DetectionStrategy` subclasses, and decorator registration; usable via `--criteria` and `scan()`
+- `struttura/scheduler.py` + `--schedule daily|weekly|monthly` / `--unschedule` CLI options: automatic scan scheduling via Windows Task Scheduler or cron
+- `ui/first_run_wizard.py`: guided first-run wizard (client selection + profile auto-detection check), shown once and persisted via `QSettings`
+- `EmailAnalyzer.export_report('pdf')`: PDF reports via reportlab, and a detailed styled HTML report with per-section tables
+- Advanced result filters (sender/subject/folder/min count/date range): shared `filter_duplicate_groups()` helper, a filter bar in the GUI Results tab, and a `/api/filter_results` endpoint + filter form in the Web UI
 - `setup/build_common.py`: shared Nuitka build logic (version parsing, cleanup, base arguments, runner)
 - `setup/comp.py`: unified build driver (`--target gui|cli|web|all`, `--clean`, `--debug`)
 - ~75 missing translation keys added to `lang/en.json` and `lang/it.json`; completed untranslated Italian strings
@@ -29,8 +37,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🔄 Changed
 
+- Message objects are no longer kept in memory after scanning: duplicate groups store `path`+`key` and `get_email_content()` re-parses messages lazily; `gc.collect()` runs after each scan (large-mailbox memory usage)
+- Thunderbird auto-detection now reads `installs.ini`, matches `.default-release`/`.default-esr`/`.default-nightly` profiles and the Thunderbird Portable `Data/profile` layout; Outlook detection is case-insensitive, covers `.nst` files and more install paths
+- CLI `--criteria` is no longer restricted to the built-in values so plugin strategies and raw hash algorithms can be used
 - `setup/comp-GUI.py`, `setup/comp-CLI.py` and `setup/comp-web.py` now share the common build logic in `build_common.py`
-- `requirements.txt`: added missing `markdown` dependency (used by `struttura/help.py`)
+- `requirements.txt`: added missing `markdown` dependency (used by `struttura/help.py`) and `reportlab` for PDF report export
 
 ## 🚀 [2.5.2] - 2025-08-18
 

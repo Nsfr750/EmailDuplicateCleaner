@@ -14,12 +14,13 @@ from wand.image import Image as WandImage
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTreeWidget, QTreeWidgetItem,
     QPushButton, QSplitter, QTextEdit, QMessageBox, QMenu, QFileDialog,
-    QLabel, QProgressDialog, QAbstractItemView
+    QLabel, QProgressDialog, QAbstractItemView, QLineEdit, QSpinBox
 )
 from PySide6.QtCore import Qt, Signal, QSize, QUrl, QTimer
 from PySide6.QtGui import QDesktopServices, QAction, QPixmap, QIcon
 
 from .. import get_string
+from ..email_duplicate_cleaner import filter_duplicate_groups
 
 class ResultsTab(QWidget):
     """
@@ -49,6 +50,30 @@ class ResultsTab(QWidget):
     def init_ui(self):
         """Initialize the UI components."""
         main_layout = QVBoxLayout(self)
+        
+        # Filter bar
+        filter_layout = QHBoxLayout()
+        filter_layout.addWidget(QLabel(get_string('results_filter_from')))
+        self.filter_sender = QLineEdit()
+        self.filter_sender.setPlaceholderText(get_string('results_filter_from_ph'))
+        filter_layout.addWidget(self.filter_sender)
+        filter_layout.addWidget(QLabel(get_string('results_filter_subject')))
+        self.filter_subject = QLineEdit()
+        self.filter_subject.setPlaceholderText(get_string('results_filter_subject_ph'))
+        filter_layout.addWidget(self.filter_subject)
+        filter_layout.addWidget(QLabel(get_string('results_filter_folder')))
+        self.filter_folder = QLineEdit()
+        self.filter_folder.setPlaceholderText(get_string('results_filter_folder_ph'))
+        filter_layout.addWidget(self.filter_folder)
+        filter_layout.addWidget(QLabel(get_string('results_filter_min_count')))
+        self.filter_min_count = QSpinBox()
+        self.filter_min_count.setMinimum(0)
+        filter_layout.addWidget(self.filter_min_count)
+        self.btn_apply_filter = QPushButton(get_string('results_filter_apply'))
+        self.btn_clear_filter = QPushButton(get_string('results_filter_clear'))
+        filter_layout.addWidget(self.btn_apply_filter)
+        filter_layout.addWidget(self.btn_clear_filter)
+        main_layout.addLayout(filter_layout)
         
         # Create splitter for results and preview
         self.splitter = QSplitter(Qt.Horizontal)
@@ -120,6 +145,27 @@ class ResultsTab(QWidget):
         self.btn_export.clicked.connect(self.export_results)
         self.btn_clean_selected.clicked.connect(self.clean_selected_groups)
         self.btn_clean_all.clicked.connect(self.clean_all_groups)
+        self.btn_apply_filter.clicked.connect(self.apply_filters)
+        self.btn_clear_filter.clicked.connect(self.clear_filters)
+    
+    def apply_filters(self):
+        """Apply the filter bar criteria to the displayed groups."""
+        filtered = filter_duplicate_groups(
+            self.duplicate_groups,
+            sender=self.filter_sender.text(),
+            subject=self.filter_subject.text(),
+            folder=self.filter_folder.text(),
+            min_count=self.filter_min_count.value(),
+        )
+        self._render_groups(filtered)
+    
+    def clear_filters(self):
+        """Reset the filter bar and show all groups."""
+        self.filter_sender.clear()
+        self.filter_subject.clear()
+        self.filter_folder.clear()
+        self.filter_min_count.setValue(0)
+        self._render_groups(self.duplicate_groups)
     
     def create_temp_dir(self):
         """Create a temporary directory for preview images."""
@@ -145,6 +191,15 @@ class ResultsTab(QWidget):
             duplicate_groups: List of duplicate email groups
         """
         self.duplicate_groups = duplicate_groups
+        self._render_groups(duplicate_groups)
+    
+    def _render_groups(self, duplicate_groups):
+        """
+        Render duplicate groups into the results tree.
+        
+        Args:
+            duplicate_groups: List of groups to display (may be filtered)
+        """
         self.results_tree.clear()
         
         for i, group in enumerate(duplicate_groups):

@@ -237,20 +237,16 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Update results
-    function updateResults() {
-        fetch('/api/get_results')
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    const resultsContainer = document.getElementById('results-container');
-                    if (data.groups.length === 0) {
-                        resultsContainer.innerHTML = '<div class="alert alert-info">No duplicate emails found.</div>';
-                        return;
-                    }
+    // Render duplicate groups into the results container
+    function renderGroups(groups) {
+        const resultsContainer = document.getElementById('results-container');
+        if (groups.length === 0) {
+            resultsContainer.innerHTML = '<div class="alert alert-info">No duplicate emails found.</div>';
+            return;
+        }
 
-                    let html = '';
-                    data.groups.forEach((group, groupIndex) => {
+        let html = '';
+        groups.forEach((group, groupIndex) => {
                         html += `
                             <div class="duplicate-group shadow-sm" data-group-index="${groupIndex}">
                                 <div class="group-header d-flex justify-content-between align-items-center bg-light">
@@ -265,7 +261,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                 </div>
                                 <div class="email-list">`;
 
-                        group.emails.forEach((email, emailIndex) => {
+            group.emails.forEach((email, emailIndex) => {
                             const isOriginal = emailIndex === 0;
                             html += `
                                 <div class="email-item p-3 border-bottom ${isOriginal ? 'original bg-light' : ''} hover-highlight">
@@ -295,18 +291,26 @@ document.addEventListener('DOMContentLoaded', function() {
                         html += `
                                 </div>
                             </div>`;
-                    });
+        });
 
-                    resultsContainer.innerHTML = html;
+        resultsContainer.innerHTML = html;
 
-                    // Add listeners for individual group clean buttons
-                    document.querySelectorAll('.clean-group-btn').forEach(button => {
-                        button.addEventListener('click', function() {
-                            const groupIndex = parseInt(button.getAttribute('data-group-index'));
-                            cleanGroups([groupIndex]);
-                        });
-                    });
+        // Add listeners for individual group clean buttons
+        document.querySelectorAll('.clean-group-btn').forEach(button => {
+            button.addEventListener('click', function() {
+                const groupIndex = parseInt(button.getAttribute('data-group-index'));
+                cleanGroups([groupIndex]);
+            });
+        });
+    }
 
+    // Update results
+    function updateResults() {
+        fetch('/api/get_results')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    renderGroups(data.groups);
                     setStatus(`Found ${data.groups.length} duplicate groups`);
                 } else {
                     setStatus(data.message || 'Error getting results');
@@ -316,6 +320,50 @@ document.addEventListener('DOMContentLoaded', function() {
                 console.error('Error getting results:', error);
                 setStatus('Error: Could not load results');
             });
+    }
+
+    // Apply result filters
+    const applyFiltersBtn = document.getElementById('apply-filters-btn');
+    const clearFiltersBtn = document.getElementById('clear-filters-btn');
+
+    function applyFilters() {
+        const payload = {
+            sender: document.getElementById('filter-sender').value,
+            subject: document.getElementById('filter-subject').value,
+            folder: document.getElementById('filter-folder').value,
+            min_count: parseInt(document.getElementById('filter-min-count').value) || 0
+        };
+        fetch('/api/filter_results', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    renderGroups(data.groups);
+                    setStatus(`Filtered: ${data.groups.length} groups`);
+                } else {
+                    setStatus(data.message || 'Error filtering results');
+                }
+            })
+            .catch(error => {
+                console.error('Error filtering results:', error);
+                setStatus('Error: Could not filter results');
+            });
+    }
+
+    if (applyFiltersBtn) {
+        applyFiltersBtn.addEventListener('click', applyFilters);
+    }
+    if (clearFiltersBtn) {
+        clearFiltersBtn.addEventListener('click', function() {
+            document.getElementById('filter-sender').value = '';
+            document.getElementById('filter-subject').value = '';
+            document.getElementById('filter-folder').value = '';
+            document.getElementById('filter-min-count').value = '0';
+            updateResults();
+        });
     }
 
     // Clean selected groups

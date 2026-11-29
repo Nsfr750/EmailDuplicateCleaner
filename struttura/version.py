@@ -1,8 +1,8 @@
 # Version information follows Semantic Versioning 2.0.0 (https://semver.org/)
 # Update version numbers as needed for releases
 VERSION_MAJOR = 2
-VERSION_MINOR = 5
-VERSION_PATCH = 2
+VERSION_MINOR = 6
+VERSION_PATCH = 0
 
 # Additional version qualifiers
 VERSION_QUALIFIER = ''  # Could be 'alpha', 'beta', 'rc', or ''

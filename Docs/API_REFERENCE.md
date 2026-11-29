@@ -13,6 +13,71 @@ This document provides detailed information about the EmailDuplicateCleaner API 
 
 ## Core Modules
 
+### `api.py` (public facade — recommended)
+
+Stable entry point for external integrations; internal module names may
+change, these symbols are kept compatible within 2.x.
+
+```python
+from api import EmailCleanerAPI
+
+cleaner = EmailCleanerAPI('thunderbird')
+profiles = cleaner.detect_profiles()
+folders = cleaner.list_folders()
+groups = cleaner.scan(folders[0], criteria='strict')
+deleted, errors = cleaner.delete_duplicates(keep='first')
+content = cleaner.get_email_content(0, 0)
+filtered = cleaner.filter_groups(sender='boss@corp.com')
+```
+
+| Method | Description |
+| ------ | ----------- |
+| `detect_profiles(client_type=None)` | Profile directories for the selected client |
+| `list_folders(client_type=None)` | Discovered mail folders (`path`, `type`, `display_name`, `client`) |
+| `scan(folder_info, criteria='strict', use_cache=True, chunk_size=100)` | Scan one folder, returns duplicate groups |
+| `scan_all(criteria='strict', use_cache=True)` | Scan every folder, returns `{display_name: groups}` |
+| `delete_duplicates(group_indices=None, keep='first')` | Returns `(deleted_count, errors)`; `keep` = `first`/`last`/`interactive` |
+| `get_email_content(group_index, message_index)` | Full content of one message (lazy-loads from the mailbox) |
+| `filter_groups(**filters)` | Filter last scan (`sender`, `subject`, `folder`, `min_count`, `date_from`, `date_to`) |
+| `register_detection_strategy(name, func)` | Register a plugin criterion usable via `criteria=name` |
+| `read_mbox(path)` | Open an mbox file directly |
+
+Also re-exported: `DuplicateEmailFinder`, `EmailClientManager`,
+`DetectionStrategy`, `register_strategy`, `get_strategy`,
+`list_strategies`, `filter_duplicate_groups`, `__version__`.
+
+### `struttura/detectors.py` (plugin system)
+
+Custom duplicate-detection strategies. A strategy maps an
+`email.message.Message` to a key string; equal keys = duplicates.
+
+```python
+from struttura.detectors import register_strategy, DetectionStrategy
+
+@register_strategy('subject-only')
+def by_subject(msg):
+    return (msg.get('Subject') or '').strip().lower()
+
+class LooseSubject(DetectionStrategy):
+    name = 'loose-subject'
+    def compute_hash(self, msg):
+        return ' '.join((msg.get('Subject') or '').lower().split())
+
+register_strategy('loose-subject', LooseSubject)
+```
+
+Registered names work wherever a criterion is accepted (`--criteria`,
+`scan()`, `EmailCleanerAPI.scan`) and take precedence over the built-in
+`strict`/`content`/`headers`/`subject-sender`.
+
+### `struttura/scheduler.py` (automatic scans)
+
+- `install_schedule(frequency, scan_args=None)`: install a recurring scan (`daily`, `weekly`, `monthly`) via Task Scheduler (Windows) or cron (Linux/macOS)
+- `remove_schedule()`: remove the scheduled scan
+- `is_scheduled() -> bool`: whether a scheduled scan exists
+
+CLI equivalent: `python email_duplicate_cleaner.py --schedule weekly` / `--unschedule`.
+
 ### `email_duplicate_cleaner.py`
 
 Main entry point (CLI) and core duplicate-detection engine.
@@ -45,7 +110,7 @@ Main entry point (CLI) and core duplicate-detection engine.
 **Module functions:**
 
 - `create_test_mailbox() -> Tuple[str, str]`: Build a temporary demo mailbox, returns `(temp_dir, profile_path)`
-- `main()`: CLI entry point (`--gui`, `--scan-path`, `--scan-all`, `--client`, `--criteria`, `--auto-clean`, `--list-folders`, `--demo`)
+- `main()`: CLI entry point (`--gui`, `--scan-path`, `--scan-all`, `--client`, `--criteria`, `--auto-clean`, `--list-folders`, `--schedule`, `--unschedule`, `--demo`)
 
 ## Email Analysis
 
@@ -62,7 +127,7 @@ Statistical analysis over scanned emails.
 - `analyze_threads(messages) -> Dict[str, Any]`: Conversation threads
 - `analyze_duplicates(messages, ...) -> Dict[str, Any]`: Detailed duplicate insights
 - `generate_report(messages, ...)`: Build the full analysis report
-- `export_report(output_format: str = 'json', output_file: str = None) -> str`: Export as `json`, `text` or `html`
+- `export_report(output_format: str = 'json', output_file: str = None) -> str`: Export as `json`, `csv`, `html` or `pdf` (PDF requires `reportlab`)
 
 ## Storage
 
@@ -101,7 +166,7 @@ Flask-SQLAlchemy models used by the web interface history and settings.
 ### Endpoints
 
 | Method | Path | Description |
-|--------|------|-------------|
+| ------ | ---- | ----------- |
 | `POST` | `/api/find_folders` | Find mail folders (`{"client": "all"}` or a client id) |
 | `POST` | `/api/scan_custom_folder` | Scan an absolute custom path (`{"folder_path": "..."}`) |
 | `GET` | `/api/run_demo` | Create a demo mailbox and list its folders |

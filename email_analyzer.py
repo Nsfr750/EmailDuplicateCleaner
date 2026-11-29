@@ -1,5 +1,5 @@
 """
-Email Analysis Module 2.5.2
+Email Analysis Module 2.6.0
 
 Provides advanced analysis of email collections including:
 - Sender analysis
@@ -32,6 +32,17 @@ try:
     MATPLOTLIB_AVAILABLE = True
 except ImportError:
     MATPLOTLIB_AVAILABLE = False
+
+try:
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import (
+        SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+    )
+    REPORTLAB_AVAILABLE = True
+except ImportError:
+    REPORTLAB_AVAILABLE = False
 
 class EmailAnalyzer:
     """Class for performing advanced email analysis."""
@@ -370,7 +381,7 @@ class EmailAnalyzer:
         """Export the analysis report to a file.
         
         Args:
-            output_format: Output format ('json', 'csv', 'html')
+            output_format: Output format ('json', 'csv', 'html', 'pdf')
             output_file: Path to output file (if None, returns the content as string)
             
         Returns:
@@ -404,27 +415,20 @@ class EmailAnalyzer:
                 content = "No tabular data to export to CSV"
                 
         elif output_format == 'html':
-            # Simple HTML report
-            content = "<html><head><title>Email Analysis Report</title></head><body>"
-            content += f"<h1>Email Analysis Report</h1>"
-            content += f"<p>Generated on: {self.analysis_results['summary']['analysis_timestamp']}</p>"
+            content = self._build_html_report()
             
-            for section, data in self.analysis_results.items():
-                if section.startswith('_') or not data:
-                    continue
-                    
-                content += f"<h2>{section.title()}</h2>"
-                
-                if isinstance(data, dict):
-                    content += "<ul>"
-                    for k, v in data.items():
-                        if k != 'analysis_timestamp':
-                            content += f"<li><strong>{k}:</strong> {v}</li>"
-                    content += "</ul>"
-                else:
-                    content += f"<p>{data}</p>"
-            
-            content += "</body></html>"
+        elif output_format == 'pdf':
+            if not REPORTLAB_AVAILABLE:
+                return ("PDF export requires the 'reportlab' package. "
+                        "Install it with: pip install reportlab")
+            if output_file:
+                self._build_pdf_report(output_file)
+                return output_file
+            else:
+                import io
+                buffer = io.BytesIO()
+                self._build_pdf_report(buffer)
+                content = buffer.getvalue().decode('latin-1')
             
         else:
             return f"Unsupported output format: {output_format}"
@@ -435,3 +439,110 @@ class EmailAnalyzer:
             return output_file
         else:
             return content
+
+    def _value_to_html(self, value: Any, depth: int = 0) -> str:
+        """Render a value (scalar, list or dict) as HTML, recursively."""
+        import html as html_module
+        if isinstance(value, dict):
+            if not value:
+                return '<em>none</em>'
+            rows = ''.join(
+                f'<tr><th>{html_module.escape(str(k))}</th>'
+                f'<td>{self._value_to_html(v, depth + 1)}</td></tr>'
+                for k, v in value.items()
+            )
+            return f'<table class="kv">{rows}</table>'
+        if isinstance(value, (list, tuple)):
+            if not value:
+                return '<em>none</em>'
+            items = ''.join(
+                f'<li>{self._value_to_html(v, depth + 1)}</li>' for v in value
+            )
+            return f'<ul>{items}</ul>'
+        return html_module.escape(str(value))
+
+    def _build_html_report(self) -> str:
+        """Build a detailed, styled HTML report from analysis results."""
+        import html as html_module
+        timestamp = html_module.escape(
+            self.analysis_results.get('summary', {}).get('analysis_timestamp', '')
+        )
+        parts = [
+            '<!DOCTYPE html><html><head><meta charset="utf-8">',
+            '<title>Email Analysis Report</title>',
+            '<style>',
+            'body{font-family:sans-serif;max-width:960px;margin:2em auto;',
+            'padding:0 1em;color:#222}',
+            'h1{border-bottom:3px solid #2c7fb8;padding-bottom:.2em}',
+            'h2{color:#2c7fb8;margin-top:1.5em}',
+            'table.kv{border-collapse:collapse;margin:.5em 0}',
+            'table.kv th,table.kv td{border:1px solid #ccc;padding:.3em .6em;',
+            'text-align:left;vertical-align:top}',
+            'table.kv th{background:#f0f4f8}',
+            'ul{margin:.3em 0 .8em 1.2em}',
+            'footer{margin-top:3em;font-size:.8em;color:#888}',
+            '</style></head><body>',
+            '<h1>Email Analysis Report</h1>',
+            f'<p>Generated on: {timestamp}</p>',
+        ]
+        for section, data in self.analysis_results.items():
+            if section.startswith('_') or section == 'summary' or not data:
+                continue
+            parts.append(f'<h2>{html_module.escape(section.title())}</h2>')
+            parts.append(self._value_to_html(data))
+        parts.append(
+            '<footer>Email Duplicate Cleaner '
+            '&copy; Copyright 2024-2026 Nsfr750</footer></body></html>'
+        )
+        return ''.join(parts)
+
+    def _build_pdf_report(self, target: Any) -> None:
+        """Build a PDF report using reportlab.
+
+        Args:
+            target: File path (str) or a binary file-like object.
+        """
+        styles = getSampleStyleSheet()
+        story = [
+            Paragraph('Email Analysis Report', styles['Title']),
+            Paragraph(
+                'Generated on: ' + self.analysis_results.get(
+                    'summary', {}).get('analysis_timestamp', ''),
+                styles['Normal']
+            ),
+            Spacer(1, 12),
+        ]
+
+        table_style = TableStyle([
+            ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#f0f4f8')),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+        ])
+
+        for section, data in self.analysis_results.items():
+            if section.startswith('_') or section == 'summary' or not data:
+                continue
+            story.append(Paragraph(section.title(), styles['Heading2']))
+            if isinstance(data, dict):
+                rows = []
+                for k, v in list(data.items())[:50]:
+                    text = str(v)
+                    if len(text) > 500:
+                        text = text[:500] + '...'
+                    rows.append([str(k), Paragraph(text, styles['Normal'])])
+                if rows:
+                    table = Table(rows, colWidths=[140, 380])
+                    table.setStyle(table_style)
+                    story.append(table)
+            else:
+                story.append(Paragraph(str(data), styles['Normal']))
+            story.append(Spacer(1, 10))
+
+        story.append(Paragraph(
+            'Email Duplicate Cleaner - © Copyright 2024-2026 Nsfr750',
+            styles['Italic']
+        ))
+        doc = SimpleDocTemplate(target, pagesize=A4,
+                                title='Email Analysis Report')
+        doc.build(story)

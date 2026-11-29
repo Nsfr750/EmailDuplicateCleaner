@@ -134,7 +134,7 @@ HELP_SECTIONS: Dict[str, Dict[str, str]] = {
         - [GitHub Sponsors](https://github.com/sponsors/Nsfr750)
 
         ## Notes
-        - Please include details about your OS, Python version and application version (2.5.2) when reporting issues.
+        - Please include details about your OS, Python version and application version (2.6.0) when reporting issues.
         """,
     },
 }

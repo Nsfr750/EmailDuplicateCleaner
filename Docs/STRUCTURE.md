@@ -1,6 +1,6 @@
-# 🧱 Email Duplicate Cleaner – Project Structure (v2.5.2)
+# 🧱 Email Duplicate Cleaner – Project Structure (v2.6.0)
 
-Questa pagina descrive la struttura del progetto alla **versione 2.5.2** e il ruolo delle principali directory e file.
+Questa pagina descrive la struttura del progetto alla **versione 2.6.0** e il ruolo delle principali directory e file.
 
 ## 📁 Panoramica delle directory principali
 
@@ -40,10 +40,10 @@ Questa pagina descrive la struttura del progetto alla **versione 2.5.2** e il ru
   - `README.md` – documentazione generale.
   - `USER_GUIDE.md` – guida utente.
   - `API_REFERENCE.md` – riferimento API/logica.
-  - `SECURITY.md` – policy di sicurezza (serie 2.5.x supportata).
+  - `SECURITY.md` – policy di sicurezza (serie 2.6.x supportata).
   - `TROUBLESHOOTING.md` – guida alla risoluzione problemi.
   - `PREREQUISITES.md` – prerequisiti e dipendenze.
-  - `ROADMAP.md` – roadmap del progetto (questo file viene tenuto allineato alla 2.5.2).
+  - `ROADMAP.md` – roadmap del progetto (questo file viene tenuto allineato alla 2.6.0).
   - `STRUCTURE.md` – (questo file) struttura del progetto.
 
 - `setup/`  
@@ -78,7 +78,7 @@ Questa pagina descrive la struttura del progetto alla **versione 2.5.2** e il ru
 - I test sono eseguiti con **pytest** e si trovano in `tests/`.
 - I casi di test coprono motore di scansione, logica di deduplicazione e parti critiche delle interfacce.
 
-## 🧰 Build & Packaging (v2.5.2)
+## 🧰 Build & Packaging (v2.6.0)
 
 - Build tramite **Nuitka**:
 
@@ -94,9 +94,9 @@ Questa pagina descrive la struttura del progetto alla **versione 2.5.2** e il ru
 ## 🔒 Sicurezza & Versioning
 
 - Politiche di sicurezza e versioni supportate: `docs/SECURITY.md`.
-- Versioning centralizzato in `struttura/version.py` (2.5.2) e riflesso in:
+- Versioning centralizzato in `struttura/version.py` (2.6.0) e riflesso in:
   - `CHANGELOG.md`.
   - Badge e testi in `README.md` (root).
   - Script di build e installer.
 
-Questa struttura è valida per la **versione 2.5.2** ed è la base di riferimento per i rilasci futuri della serie 2.5.x.
+Questa struttura è valida per la **versione 2.6.0** ed è la base di riferimento per i rilasci futuri della serie 2.6.x.

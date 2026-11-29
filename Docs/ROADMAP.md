@@ -1,10 +1,10 @@
-# 📍 Email Duplicate Cleaner – Roadmap (v2.5.2)
+# 📍 Email Duplicate Cleaner – Roadmap (v2.6.0)
 
-Questa roadmap descrive lo stato attuale del progetto alla **versione 2.5.2** e i piani principali per le versioni future.
+Questa roadmap descrive lo stato attuale del progetto alla **versione 2.6.0** e i piani principali per le versioni future.
 
-## ✅ Stato attuale – v2.5.2
+## ✅ Stato attuale – v2.6.0
 
-- **Versione**: 2.5.2
+- **Versione**: 2.6.0
 
 - **Interfacce**:
 
@@ -39,37 +39,37 @@ Questa roadmap descrive lo stato attuale del progetto alla **versione 2.5.2** e 
 
   - Ampliare esempi pratici nella documentazione (`docs/USER_GUIDE.md`, `docs/API_REFERENCE.md`)
 
-## 🎯 Obiettivi di medio termine (2.6.x)
+## 🎯 Obiettivi di medio termine (2.6.x) — completati in 2.6.0
 
 - **Funzionalità di analisi aggiuntive**
 
-  - Report più dettagliati esportabili (HTML/PDF) dall’analisi
-  - Filtri avanzati nella GUI/Web per analisi e risultati di scansione
+  - ~~Report più dettagliati esportabili (HTML/PDF) dall’analisi~~ ✅ (`EmailAnalyzer.export_report('html'|'pdf')`)
+  - ~~Filtri avanzati nella GUI/Web per analisi e risultati di scansione~~ ✅ (`filter_duplicate_groups`, barra filtri GUI, `/api/filter_results`)
 
 - **Miglior integrazione con client email**
 
-  - Migliore auto-rilevamento dei profili (Thunderbird/Outlook)
-  - Wizard guidato per la prima configurazione account
+  - ~~Migliore auto-rilevamento dei profili (Thunderbird/Outlook)~~ ✅ (`installs.ini`, `.default-*`, portable, `.nst`, nuovi percorsi)
+  - ~~Wizard guidato per la prima configurazione account~~ ✅ (`ui/first_run_wizard.py`)
 
 - **Performance e scalabilità**
 
-  - Ottimizzazioni per mailbox molto grandi
-  - Miglior gestione della memoria durante le scansioni lunghe
+  - ~~Ottimizzazioni per mailbox molto grandi~~ ✅ (caricamento lazy dei messaggi, `gc.collect()` post-scansione, fix del percorso hash ottimizzato)
+  - ~~Miglior gestione della memoria durante le scansioni lunghe~~ ✅ (i messaggi non restano più in RAM dopo la scansione)
+
+- **Plugin / estendibilità** *(anticipato da 3.x)*
+
+  - ~~API pubblica più stabile per integrazioni esterne~~ ✅ (`api.py`, `EmailCleanerAPI`)
+  - ~~Possibilità di aggiungere strategie di rilevamento duplicati personalizzate~~ ✅ (`struttura/detectors.py`)
+
+- **Automazione** *(anticipato da 3.x)*
+
+  - ~~Scheduling di scansioni automatiche tramite job esterni o integrazioni (es. Task Scheduler/cron)~~ ✅ (`struttura/scheduler.py`, `--schedule`/`--unschedule`)
 
 ## 🚀 Obiettivi di lungo termine (3.x)
 
 - **Supporto multi-piattaforma avanzato**
 
   - Packaging nativo per più OS (Windows, possibili port per macOS/Linux desktop)
-
-- **Plugin / estendibilità**
-
-  - API pubblica più stabile per integrazioni esterne
-  - Possibilità di aggiungere strategie di rilevamento duplicati personalizzate
-
-- **Automazione**
-
-  - Scheduling di scansioni automatiche tramite job esterni o integrazioni (es. Task Scheduler/cron)
 
 ## 📌 Linee guida
 

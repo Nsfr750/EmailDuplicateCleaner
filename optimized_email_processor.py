@@ -7,7 +7,12 @@ with improved memory usage and performance.
 
 import os
 import hashlib
-import xxhash
+try:
+    import xxhash
+    XXHASH_AVAILABLE = True
+except ImportError:
+    xxhash = None
+    XXHASH_AVAILABLE = False
 import email
 import email.utils
 import mailbox
@@ -107,8 +112,12 @@ def compute_email_hash_fast(msg: email.message.Message, hash_method: str = DEFAU
     message_id = msg.get('Message-ID', str(time.time()) + str(hash(str(msg))))
     
     # Use xxHash for better performance if available
-    if hash_method == 'xxh64' and hasattr(xxhash, 'xxh64'):
-        hasher = xxhash.xxh64()
+    if hash_method == 'xxh64':
+        if XXHASH_AVAILABLE and hasattr(xxhash, 'xxh64'):
+            hasher = xxhash.xxh64()
+        else:
+            # xxhash not installed: degrade to a fast hashlib algorithm
+            hasher = hashlib.sha256()
     else:
         # Fall back to standard hashlib
         hasher = hashlib.new(hash_method)

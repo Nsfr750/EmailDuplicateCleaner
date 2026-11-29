@@ -178,6 +178,30 @@
                                         <button type="button" id="clean-all-btn" class="btn btn-sm btn-danger">Clean All</button>
                                     </div>
                                 </div>
+                                <div class="card-body border-bottom" id="results-filters">
+                                    <div class="row g-2 align-items-end">
+                                        <div class="col-md-3">
+                                            <label class="form-label small mb-1" for="filter-sender">From</label>
+                                            <input type="text" id="filter-sender" class="form-control form-control-sm" placeholder="sender contains...">
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="form-label small mb-1" for="filter-subject">Subject</label>
+                                            <input type="text" id="filter-subject" class="form-control form-control-sm" placeholder="subject contains...">
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label class="form-label small mb-1" for="filter-folder">Folder</label>
+                                            <input type="text" id="filter-folder" class="form-control form-control-sm" placeholder="folder contains...">
+                                        </div>
+                                        <div class="col-md-1">
+                                            <label class="form-label small mb-1" for="filter-min-count">Min</label>
+                                            <input type="number" id="filter-min-count" class="form-control form-control-sm" min="0" value="0">
+                                        </div>
+                                        <div class="col-md-3">
+                                            <button type="button" id="apply-filters-btn" class="btn btn-sm btn-primary">Apply</button>
+                                            <button type="button" id="clear-filters-btn" class="btn btn-sm btn-outline-secondary">Clear</button>
+                                        </div>
+                                    </div>
+                                </div>
                                 <div class="card-body" id="results-container">
                                     <div class="alert alert-info">Scan mail folders to find duplicates.</div>
                                 </div>

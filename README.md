@@ -5,18 +5,24 @@ A comprehensive Python tool designed to scan, identify, and remove duplicate ema
 ## 🚀 Version
 
 **Current Version:**
-[![GitHub release](https://img.shields.io/badge/release-v2.5.2-green)](https://github.com/Nsfr750/EmailDuplicateCleaner)
+[![GitHub release](https://img.shields.io/badge/release-v2.6.0-green)](https://github.com/Nsfr750/EmailDuplicateCleaner)
 [![Documentation](https://img.shields.io/badge/docs-available-brightgreen)](https://github.com/Nsfr750/EmailDuplicateCleaner/blob/master/README.md)
 [![Python Versions](https://img.shields.io/badge/python-3.8%20|%203.9%20|%203.10%20|%203.11%20|%203.12-blue)](https://www.python.org/)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![PyPI](https://img.shields.io/pypi/v/email-duplicate-cleaner)](https://pypi.org/project/email-duplicate-cleaner/)
 [![Donate](https://img.shields.io/badge/Donate-PayPal-green.svg)](https://paypal.me/3dmega)
 
-## ✨ What's New in 2.5.2
+## ✨ What's New in 2.6.0
 
-- 🚀 Updated to version 2.5.2
-- 🐛 Fixed version number display in the about dialog
-- 📚 Updated documentation to reflect the latest changes
+- 📊 Detailed analysis reports exportable as styled HTML or PDF (`EmailAnalyzer.export_report`)
+- 🔎 Advanced result filters (sender, subject, folder, count, date range) in the GUI Results tab and the Web UI (`/api/filter_results`)
+- 🧭 Guided first-run wizard for choosing the email client and verifying profile detection
+- 🔍 Smarter profile auto-detection: `installs.ini`, `.default-release`/`.default-esr` profiles, Thunderbird Portable, `.nst` files and additional Outlook paths
+- ⚡ Lower memory usage on large mailboxes: messages are loaded lazily and freed after scanning
+- 🔌 Plugin system for custom duplicate-detection strategies (`struttura/detectors.py`)
+- 🧩 Stable public API for external integrations (`api.py`, `EmailCleanerAPI`)
+- ⏰ Automatic scan scheduling via Windows Task Scheduler or cron (`--schedule daily|weekly|monthly`)
+- 🐛 Fixed the optimized scan path producing zero duplicates with semantic criteria, and the missing `DuplicateEmailFinder` symbol used by the Web UI
 
 ## ✨ What's New in 2.5.1
 
@@ -91,21 +97,22 @@ Supports:
 If you find this tool useful, please consider supporting its development:
 
 - [![Donate](https://img.shields.io/badge/Donate-PayPal-green.svg)](https://paypal.me/3dmega) Support via PayPal
-- :money_with_wings: **Monero (XMR)**: 
-  ```
+- :money_with_wings: **Monero (XMR)**:
+
+  ```text
   47Jc6MC47WJVFhiQFYwHyBNQP5BEsjUPG6tc8R37FwcTY8K5Y3LvFzveSXoGiaDQSxDrnCUBJ5WBj6Fgmsfix8VPD4w3gXF
   ```
 
 ## 📦 Installation
 
-1.  Clone the repository:
+1. Clone the repository:
 
     ```bash
     git clone https://github.com/Nsfr750/EmailDuplicateCleaner.git
     cd EmailDuplicateCleaner
     ```
 
-2.  Install dependencies:
+2. Install dependencies:
 
     ```bash
     pip install -r requirements.txt

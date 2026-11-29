@@ -6,8 +6,8 @@ and statistics about the duplicate emails found.
 """
 
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QLabel, QTabWidget, QTableWidget,
-    QTableWidgetItem, QHeaderView, QFormLayout, QGroupBox
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QTabWidget, QTableWidget,
+    QTableWidgetItem, QHeaderView, QFormLayout, QGroupBox, QLineEdit
 )
 from PySide6.QtCore import Qt
 
@@ -90,6 +90,17 @@ class AnalysisTab(QWidget):
         tab = QWidget()
         layout = QVBoxLayout(tab)
         
+        # Filter bar
+        filter_layout = QHBoxLayout()
+        filter_layout.addWidget(QLabel(get_string('analysis_filter_label')))
+        self.analysis_filter_edit = QLineEdit()
+        self.analysis_filter_edit.setPlaceholderText(
+            get_string('analysis_filter_placeholder'))
+        self.analysis_filter_edit.textChanged.connect(
+            self.apply_analysis_filter)
+        filter_layout.addWidget(self.analysis_filter_edit)
+        layout.addLayout(filter_layout)
+        
         # Create table widget
         self.details_table = QTableWidget()
         self.details_table.setColumnCount(5)
@@ -149,6 +160,7 @@ class AnalysisTab(QWidget):
         self.duplicate_groups_label.setText(str(len(duplicate_groups)))
         
         # Update details tab
+        self._all_groups = duplicate_groups
         self.update_details_table(duplicate_groups)
         
         # TODO: Update charts when implemented
@@ -192,6 +204,28 @@ class AnalysisTab(QWidget):
             self.details_table.setItem(row, 2, QTableWidgetItem(self.format_size(total_size)))
             self.details_table.setItem(row, 3, QTableWidgetItem(", ".join(senders)))
             self.details_table.setItem(row, 4, QTableWidgetItem(" | ".join(subjects)))
+    
+    def apply_analysis_filter(self, text=''):
+        """Filter the details table by a sender OR subject substring."""
+        groups = getattr(self, '_all_groups', None)
+        if groups is None:
+            return
+        if not text:
+            self.update_details_table(groups)
+            return
+        needle = text.lower()
+
+        def matches(msg):
+            return (needle in str(msg.get('from', '')).lower()
+                    or needle in str(msg.get('subject', '')).lower())
+
+        filtered = [
+            g for g in groups
+            if any(matches(m) for m in
+                   (g['messages'] if isinstance(g, dict)
+                    and 'messages' in g else g))
+        ]
+        self.update_details_table(filtered)
     
     def clear_analysis(self):
         """Clear all analysis data and reset the UI."""
