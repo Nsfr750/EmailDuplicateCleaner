@@ -33,14 +33,14 @@ from PySide6.QtWidgets import (
     QListWidget, QListWidgetItem, QLabel, QTabWidget, QTextEdit, QComboBox,
     QFileDialog, QMessageBox, QProgressBar, QSplitter, QGroupBox, QCheckBox,
     QFormLayout, QSpinBox, QLineEdit, QDialog, QDialogButtonBox, QMenuBar,
-    QMenu, QStatusBar, QToolBar, QSplashScreen, QSizePolicy, QRadioButton
+    QMenu, QStatusBar, QToolBar, QSizePolicy, QRadioButton
 )
 from PySide6.QtGui import QAction
 from PySide6.QtCore import (
     Qt, QThread, Signal, QObject, QTimer, QSize, QUrl, QEvent, QSettings
 )
 from PySide6.QtGui import (
-    QIcon, QPixmap, QDesktopServices, QFont, QTextCursor, QTextCharFormat,
+    QIcon, QDesktopServices, QFont, QTextCursor, QTextCharFormat,
     QColor, QTextOption, QFontMetrics, QGuiApplication, QScreen, QKeySequence
 )
 
@@ -865,29 +865,6 @@ class EmailCleanerGUI(QMainWindow):
         self.save_settings()
         event.accept()
 
-
-def show_splash_screen():
-    """Show a splash screen while the application loads."""
-    # Create and show the splash screen
-    splash_pix = QPixmap(400, 200)
-    splash_pix.fill(Qt.white)
-    
-    splash = QSplashScreen(splash_pix)
-    splash.show()
-    
-    # Add some text to the splash screen
-    splash.showMessage(
-        tr('loading_app'),
-        Qt.AlignBottom | Qt.AlignHCenter,
-        Qt.black
-    )
-    
-    # Simulate loading time
-    QApplication.processEvents()
-    
-    return splash
-
-
 def main():
     """Main entry point for the application."""
     try:
@@ -911,9 +888,6 @@ def main():
         # Set style
         app.setStyle('Fusion')
         
-        # Show splash screen
-        splash = show_splash_screen()
-        
         # Create and show the main window
         print("Creating main window...")
         window = EmailCleanerGUI()
@@ -925,10 +899,9 @@ def main():
         window_rect.moveCenter(screen.center())
         window.move(window_rect.topLeft())
         
-        # Show the main window and finish splash screen
+        # Show the main window
         window.show()
-        splash.finish(window)
-        print("Main window shown and splash screen finished")
+        print("Main window shown")
         
         # Debug info
         print(f"Window geometry: {window.geometry()}")

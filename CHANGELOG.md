@@ -21,6 +21,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **GUI**: translated previously hardcoded messages (warnings, dialogs, toolbar, status bar) and removed duplicated startup logging
 - **Build**: fixed null byte in `setup/update_installer_version.py`; updated copyright text to 2024-2026
 - **Installer**: removed duplicated `WriteUninstaller`, fixed `README.md` references, and fixed shortcuts/finish page for the multi-mode installer (`setup/big-installer.nsi`)
+- **Packaged GUI (Nuitka onefile)**: fixed the exe silently dying at startup — PySide6's `shibokensupport` feature hook calls `inspect.getsource()` on every imported module and crashed with `AttributeError: '_SixMetaPathImporter' object has no attribute '_path'` on `six.moves` modules pulled in by `urllib3` 1.26 (`import requests`); upgraded to `urllib3` 2.x and made the `requests` import lazy in `struttura/updates.py`
+- **Packaged GUI**: guarded the module-level `import markdown` in `struttura/help.py` and `import send2trash` in `struttura/view_log.py` — both are optional with fallbacks and a missing package killed the exe during imports
+- **Packaged GUI**: `ThreadSafeLogger` created a `QTimer` before `QApplication` existed; the daily-rotation timer now uses `threading.Timer`
+- **Packaged GUI**: `sys.stdout`/`sys.stderr` are `None` in windowed builds — stdout now routes to `os.devnull` and stderr to `logs/stderr.log` so startup errors are captured instead of aborting silently; `main()`'s `input()` prompt is guarded for `sys.stdin is None`
+- **GUI**: fixed `HelpDialog.closeEvent` ignoring the close event and calling `close()` again on animation finish — an infinite loop that made the dialog flash instead of closing; a `_closing` flag now accepts the event on the second pass
+- **GUI**: fixed `SponsorDialog` `NameError` in the no-QR fallback branch (`github_label`/`paypal_label` → `github_button`/`paypal_button`) and the Monero field showing `XMR XMR ...` placeholder text instead of the real address
+- **GUI**: deleting the currently active log file failed with `WinError 32` — `LogViewer.delete_log` now releases the matching `FileHandler` first and recreates it afterwards so logging continues to a fresh file
+- **GUI**: `show_traceback` no longer opens the error dialog for `KeyboardInterrupt`/`SystemExit` (delegates to `sys.__excepthook__`) and the `QApplication` cleanup check now actually fires
+- **Build scripts**: `gui.bat`/`cli.bat` had wrong paths (`github\EmailDuplicateCleaner` missing the `Python\` segment) and `--plugin-enable=tk-inter`; both now delegate to `python setup/comp.py`
+- `setup/update_installer_version.py` now updates both `installer.nsi` and `big-installer.nsi` and writes `LegalCopyright` matching the `${PUBLISHER}` convention
 
 ### 🆕 Added
 
@@ -30,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ui/first_run_wizard.py`: guided first-run wizard (client selection + profile auto-detection check), shown once and persisted via `QSettings`
 - `EmailAnalyzer.export_report('pdf')`: PDF reports via reportlab, and a detailed styled HTML report with per-section tables
 - Advanced result filters (sender/subject/folder/min count/date range): shared `filter_duplicate_groups()` helper, a filter bar in the GUI Results tab, and a `/api/filter_results` endpoint + filter form in the Web UI
+- Red "Quit"/"Esci" exit button at the bottom-right of the main window — closes via `closeEvent` so settings are saved, and retranslates on language change
 - `setup/build_common.py`: shared Nuitka build logic (version parsing, cleanup, base arguments, runner)
 - `setup/comp.py`: unified build driver (`--target gui|cli|web|all`, `--clean`, `--debug`)
 - ~75 missing translation keys added to `lang/en.json` and `lang/it.json`; completed untranslated Italian strings
@@ -41,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Thunderbird auto-detection now reads `installs.ini`, matches `.default-release`/`.default-esr`/`.default-nightly` profiles and the Thunderbird Portable `Data/profile` layout; Outlook detection is case-insensitive, covers `.nst` files and more install paths
 - CLI `--criteria` is no longer restricted to the built-in values so plugin strategies and raw hash algorithms can be used
 - `setup/comp-GUI.py`, `setup/comp-CLI.py` and `setup/comp-web.py` now share the common build logic in `build_common.py`
+- The startup splash screen was removed — the main window now appears immediately
 - `requirements.txt`: added missing `markdown` dependency (used by `struttura/help.py`) and `reportlab` for PDF report export
 
 ## 🚀 [2.5.2] - 2025-08-18

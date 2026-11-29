@@ -112,18 +112,40 @@ If you find this tool useful, please consider supporting its development:
     cd EmailDuplicateCleaner
     ```
 
-2. Install dependencies:
+2. Create and activate a virtual environment (recommended):
 
     ```bash
-    pip install -r requirements.txt
+    python -m venv venv
     ```
+
+    Windows (PowerShell):
+
+    ```powershell
+    .\venv\Scripts\Activate.ps1
+    ```
+
+    macOS/Linux:
+
+    ```bash
+    source venv/bin/activate
+    ```
+
+3. Install dependencies:
+
+    ```bash
+    python -m pip install -r requirements.txt
+    ```
+
+    > **Note:** use `python -m pip` inside the venv — it always targets the
+    > active environment, while a bare `pip` may belong to another Python
+    > installation.
 
 ### Running the Application
 
 #### Web Interface
 
 ```bash
-python app.py
+python email_cleaner_web.py
 ```
 
 Access at `http://localhost:5000`
