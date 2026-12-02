@@ -7,6 +7,20 @@ A web-based interface for the Email Duplicate Cleaner tool.
 
 import os
 import sys
+
+# In frozen/windowed builds (e.g. Nuitka onefile with the console
+# disabled) sys.stdout/sys.stderr are None: route them to a crash log so
+# early errors are captured instead of aborting silently.
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, 'w', encoding='utf-8', errors='replace')
+if sys.stderr is None:
+    try:
+        os.makedirs('logs', exist_ok=True)
+        sys.stderr = open(os.path.join('logs', 'stderr.log'), 'a',
+                          encoding='utf-8', errors='replace')
+    except OSError:
+        sys.stderr = sys.stdout
+
 import json
 import threading
 import tempfile
@@ -1710,6 +1724,20 @@ def api_clean_all_groups():
             'message': f"Error cleaning all groups: {str(e)}"
         })
 
+@app.route('/api/shutdown', methods=['POST'])
+def api_shutdown():
+    """Shut down the web server.
+
+    Needed by the packaged windowed executable, which has no console and
+    therefore cannot be stopped with Ctrl+C.
+    """
+    import signal
+    # Defer so this response is flushed before the process stops.
+    threading.Timer(
+        0.5, lambda: os.kill(os.getpid(), signal.SIGINT)).start()
+    return jsonify({'status': 'success', 'message': 'Server shutting down'})
+
+
 @app.route('/api/get_logs')
 def api_get_logs():
     """Get console output logs"""
@@ -1824,7 +1852,10 @@ def main():
     port = 5000
     print(f"Starting Email Duplicate Cleaner Web Interface on port {port}")
     print(f"Open http://localhost:{port} in your browser")
-    app.run(host='0.0.0.0', port=port, debug=True)
+    # debug=True spawns Werkzeug's reloader, which re-executes the
+    # binary — broken inside a frozen onefile build — and a windowed exe
+    # cannot be stopped with Ctrl+C anyway. Always run the plain server.
+    app.run(host='0.0.0.0', port=port, debug=False, use_reloader=False)
 
 if __name__ == "__main__":
     main()

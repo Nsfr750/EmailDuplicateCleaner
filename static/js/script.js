@@ -59,6 +59,24 @@ document.addEventListener('DOMContentLoaded', function() {
         setActiveTab('help');
     });
 
+    const quitTab = document.getElementById('quit-tab');
+    if (quitTab) {
+        quitTab.addEventListener('click', function(e) {
+            e.preventDefault();
+            if (!confirm('Shut down the Email Duplicate Cleaner server?')) {
+                return;
+            }
+            fetch('/api/shutdown', { method: 'POST' })
+                .finally(function() {
+                    document.body.innerHTML =
+                        '<div class="container py-5 text-center">' +
+                        '<h2>Server stopped</h2>' +
+                        '<p class="text-muted">You can close this tab.</p>' +
+                        '</div>';
+                });
+        });
+    }
+
     function setActiveTab(tabName) {
         // Reset all tabs
         scanTab.classList.remove('active');

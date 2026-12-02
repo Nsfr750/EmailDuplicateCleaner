@@ -25,6 +25,7 @@
                 <li class="nav-item"><a href="{{ url_for('history') }}" class="nav-link" id="history-tab">History</a></li>
                 <li class="nav-item"><a href="{{ url_for('settings') }}" class="nav-link" id="settings-tab">Settings</a></li>
                 <li class="nav-item"><a href="{{ url_for('help') }}" class="nav-link" id="help-tab">Help</a></li>
+                <li class="nav-item"><a href="#" class="nav-link text-white" id="quit-tab" style="background-color: #c62828;" title="Shut down the server">Quit</a></li>
             </ul>
         </header>
 
@@ -308,6 +309,15 @@
             </div>
         </div>
     </div>
+
+    <footer class="d-flex flex-wrap justify-content-between align-items-center py-3 my-4 border-top">
+        <span class="text-muted">&copy; Copyright 2024-2026 Tuxxle - All rights reserved</span>
+        <ul class="nav">
+            <li class="nav-item"><a class="nav-link" href="https://github.com/sponsors/Nsfr750" target="_blank" rel="noopener">GitHub Sponsors</a></li>
+            <li class="nav-item"><a class="nav-link" href="https://paypal.me/3dmega" target="_blank" rel="noopener">PayPal</a></li>
+            <li class="nav-item"><span class="nav-link text-muted" title="47Jc6MC47WJVFhiQFYwHyBNQP5BEsjUPG6tc8R37FwcTY8K5Y3LvFzveSXoGiaDQSxDrnCUBJ5WBj6Fgmsfix8VPD4w3gXF">XMR: 47Jc&hellip;3gXF</span></li>
+        </ul>
+    </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
     <script src="{{ url_for('static', filename='js/script.js') }}"></script>
