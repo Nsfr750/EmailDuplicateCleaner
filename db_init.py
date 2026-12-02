@@ -8,7 +8,12 @@ It creates tables, sets up migrations, and provides utility functions for databa
 import os
 import sys
 from flask import Flask
-from flask_migrate import Migrate
+
+try:
+    from flask_migrate import Migrate
+except ImportError:  # flask_migrate is optional; migrations are not used at runtime
+    Migrate = None
+
 from models import db, ScanHistory, EmailCleanRecord, UserSettings
 
 def create_app():
@@ -26,9 +31,10 @@ def create_app():
     # Initialize extensions
     db.init_app(app)
     
-    # Create migration instance
+    # Create migration instance when flask_migrate is available
     # This will be initialized in the app context when needed
-    app.migrate = Migrate(app, db)
+    if Migrate is not None:
+        app.migrate = Migrate(app, db)
     
     return app
 
